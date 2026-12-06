@@ -531,7 +531,8 @@ final class Updater
         if (!is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
-        $file = sprintf('%s/%s-%s.zip', $dir, date('Ymd-His'), substr((string)($state['sha'] ?? 'unknown'), 0, 7));
+        // the name sorts by time (microseconds: two updates within one second stay in order)
+        $file = sprintf('%s/%s%06d-%s.zip', $dir, date('Ymd-His'), (int)(fmod(microtime(true), 1) * 1e6), substr((string)($state['sha'] ?? 'unknown'), 0, 7));
         $zip = new ZipArchive();
         if ($zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             throw new UpdateError("Cannot create the backup $file");
