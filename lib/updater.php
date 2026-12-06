@@ -49,7 +49,7 @@ final class GitHubRepo
         }
         $c = $this->json('/commits/' . rawurlencode($ref));
         $sha = (string)($c['sha'] ?? '');
-        if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+        if (!preg_match('/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/', $sha)) {
             throw new UpdateError("GitHub returned no commit for \"$ref\".");
         }
         return ['ref' => $ref, 'sha' => $sha, 'date' => (string)($c['commit']['committer']['date'] ?? ''),
@@ -234,7 +234,7 @@ final class Updater
         if ($this->isGitCheckout()) {
             $sha = $this->gitOut('rev-parse HEAD');
             $branch = $this->gitOut('rev-parse --abbrev-ref HEAD');
-            return ['mode' => 'git', 'version' => $version, 'sha' => preg_match('/^[0-9a-f]{40}$/', (string)$sha) ? $sha : null,
+            return ['mode' => 'git', 'version' => $version, 'sha' => preg_match('/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/', (string)$sha) ? $sha : null,
                 'ref' => $branch, 'installed_at' => null];
         }
         $s = $this->state();

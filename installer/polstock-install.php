@@ -127,7 +127,7 @@ function install(string $dir): array
     $ref = $status === 200 && is_array($release) && !empty($release['tag_name']) ? (string)$release['tag_name'] : 'main';
     $commit = github_json('/commits/' . rawurlencode($ref));
     $sha = (string)($commit['sha'] ?? '');
-    if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+    if (!preg_match('/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/', $sha)) {
         throw new RuntimeException("GitHub returned no commit for $ref.");
     }
     [$status, $zipBytes] = github('/zipball/' . $sha);
