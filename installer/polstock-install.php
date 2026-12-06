@@ -12,7 +12,7 @@
  */
 declare(strict_types=1);
 
-const POLSTOCK_REPO = 'ploplu/PolStock';
+const POLSTOCK_REPO = 'ploplu/pstock';
 /** Not unpacked (the updater leaves them out too) */
 const SKIP_PREFIX = ['.github/', '.idea/', 'installer/'];
 

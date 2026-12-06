@@ -25,7 +25,7 @@ return [
     'setup_token' => '',
     // Updates from GitHub (Admin → Update, or php tools/update.php)
     'updater' => [
-        'repo' => 'ploplu/PolStock',
+        'repo' => 'ploplu/pstock',
         // 'release' = newest published release, or a branch / tag name (e.g. 'main', 'v1.2.0')
         'ref' => 'release',
         // Allow installing updates from Admin → Update (the web server must be able to write the program files)

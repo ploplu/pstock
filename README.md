@@ -10,11 +10,11 @@ PHP 8.1+ with `pdo_sqlite`, `mbstring` and `zip`; `gd` for photo thumbnails. No 
 
 ## Install
 **Web hosting without shell access:** download `polstock-install.php` from the newest
-[release](https://github.com/ploplu/PolStock/releases/latest), upload only this file into the empty folder that should
+[release](https://github.com/ploplu/pstock/releases/latest), upload only this file into the empty folder that should
 hold PolStock and open it in the browser. It checks PHP, downloads the release, writes `config.local.php` with a
 one-time setup link for the first administrator, and deletes itself.
 
-**With git:** `git clone https://github.com/ploplu/PolStock.git` into the web folder (or anywhere, for `php -S`).
+**With git:** `git clone https://github.com/ploplu/pstock.git` into the web folder (or anywhere, for `php -S`).
 
 **By hand:** download the source zip of a release and unpack it.
 
