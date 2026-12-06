@@ -1,0 +1,37 @@
+# When a release is published: check that VERSION matches the tag, and attach the one-file installer
+# (installer/polstock-install.php) to the release, so it can be downloaded from the release page.
+# Installations themselves update from the release's source archive (lib/updater.php).
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: VERSION must match the tag
+        run: |
+          v="$(head -n1 VERSION | tr -d '\r\n ')"
+          if [ "v$v" != "$TAG" ] && [ "$v" != "$TAG" ]; then
+            echo "::error::VERSION says $v, but the tag is $TAG"
+            exit 1
+          fi
+
+      - name: PHP syntax check
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Attach the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" installer/polstock-install.php --clobber

@@ -1,0 +1,17 @@
+# PolStock: program only. Everything an installation creates or changes stays out of the
+# repository, so updates (git pull, Admin → Update) never touch data or local settings.
+
+# settings of this installation (see config.php)
+/config.local.php
+*.new
+
+# default data folder: database, photos, sessions, backups, update state
+/data/*
+!/data/.htaccess
+/data.moved-*/
+
+# updater: maintenance flag
+/.maintenance
+
+# IDE
+/.idea/

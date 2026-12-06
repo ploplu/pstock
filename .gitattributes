@@ -1,0 +1,16 @@
+# Same line endings on Windows and Linux checkouts
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.pdf binary
+*.zip binary
+
+# not in the GitHub download archives (installer, updater)
+/.github export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore

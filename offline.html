@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Offline</title>
+    <!-- Shown by the service worker (sw.js) when a page cannot be loaded; relative links, the site may live in a subfolder -->
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="wrap offline-page">
+    <div class="card">
+        <img src="assets/icons/icon-192.png" alt="" width="72" height="72">
+        <h1>You're offline</h1>
+        <p class="muted">The inventory needs a connection to the server. Check the Wi-Fi or mobile data, then try again.</p>
+        <p><button type="button" class="btn btn-primary" onclick="location.reload()">Try again</button></p>
+    </div>
+</main>
+</body>
+</html>

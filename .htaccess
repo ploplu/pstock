@@ -1,0 +1,45 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # HTTPS only: redirect plain HTTP (localhost excluded, for development)
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # Block direct web access to internals
+    RewriteRule ^(data|lib|tools|installer)(/|$) - [F,L,NC]
+    RewriteRule ^(config|config\.local|router)(\.php)?$ - [F,L,NC]
+    RewriteRule ^VERSION$ - [F,L]
+    # Dotfiles, databases, docs, logs and backups
+    RewriteRule (^|/)\. - [F,L]
+    RewriteRule \.(sqlite|sqlite3|db|md|log|bak|old|orig|swp|dist|ini|sql)$ - [F,L,NC]
+    RewriteRule (^|/)(composer\.(json|lock)|package(-lock)?\.json)$ - [F,L,NC]
+
+    # Clean URLs: /items, /item/5, /admin/users/edit/3 (the app may live in a subfolder)
+    # BASE = URL path of this folder, e.g. /PolStock/
+    RewriteCond %{REQUEST_URI}::$1 ^(.*?/)(.*)::\2$
+    RewriteRule ^(.*)$ - [E=BASE:%1]
+
+    # Old .php links and printed QR labels: redirect GET requests to the clean URL (query string is kept)
+    RewriteCond %{THE_REQUEST} ^(GET|HEAD)\s[^?\s]*\.php[?\s]
+    RewriteRule ^((?:[^/]+/)*)index\.php$ %{ENV:BASE}$1 [R=301,L]
+    RewriteCond %{THE_REQUEST} ^(GET|HEAD)\s[^?\s]*\.php[?\s]
+    RewriteRule ^(.+)\.php$ %{ENV:BASE}$1 [R=301,L]
+
+    # /items → items.php, /item/5 → item.php: the rest of the path holds the arguments (read by lib/bootstrap.php).
+    # REQUEST_FILENAME stops at the first missing path part (…/item for /item/5), so this tests item.php.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME}.php -f
+    RewriteRule ^((?:admin/)?[a-z_]+)(?:/.*)?$ $1.php [L]
+</IfModule>
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+# Security headers for static files too (PHP pages send their own, see send_security_headers())
+<IfModule mod_headers.c>
+    Header unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "same-origin"
+    Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+</IfModule>
