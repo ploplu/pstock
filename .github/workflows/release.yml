@@ -16,9 +16,15 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name }}
     steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.TAG }}
+      # actions/checkout does not support SHA-256 repositories yet: fetch the tag with plain git
+      - name: Check out the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            fetch -q --depth=1 "https://github.com/${{ github.repository }}.git" "refs/tags/$TAG"
+          git checkout -q FETCH_HEAD
 
       - name: VERSION must match the tag
         run: |
@@ -34,4 +40,4 @@ jobs:
       - name: Attach the installer
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" installer/polstock-install.php --clobber
+        run: gh release upload "$TAG" installer/polstock-install.php --clobber --repo "${{ github.repository }}"
