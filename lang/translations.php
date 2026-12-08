@@ -1755,9 +1755,9 @@ return [
         'Noch wird nichts geändert: Sie sehen zuerst die vorgeschlagenen Änderungen und haken die gewünschten an',
         'Rien n\'est encore modifié : vous voyez d\'abord les modifications proposées et cochez celles à faire'],
     'How rows are matched' => ['Wie Zeilen zugeordnet werden', 'Comment les lignes sont attribuées'],
-    'Columns: “MAC Address”, “IP Address” and “Name” (the first row holds the column names; other columns are ignored), separated by “,” or “;”' => [
-        'Spalten: „MAC Address“, „IP Address“ und „Name“ (die erste Zeile enthält die Spaltennamen; andere Spalten werden ignoriert), getrennt durch „,“ oder „;“',
-        'Colonnes : « MAC Address », « IP Address » et « Name » (la première ligne contient les noms des colonnes ; les autres colonnes sont ignorées), séparées par « , » ou « ; »'],
+    'Columns: “MAC Address”, “IP Address” and “Name”, or “Hostname” when no item has the name (the first row holds the column names; other columns are ignored), separated by “,”, “;” or tabs' => [
+        'Spalten: „MAC Address“, „IP Address“ und „Name“, oder „Hostname“, wenn kein Artikel den Namen hat (die erste Zeile enthält die Spaltennamen; andere Spalten werden ignoriert), getrennt durch „,“, „;“ oder Tabulatoren',
+        'Colonnes : « MAC Address », « IP Address » et « Name », ou « Hostname » si aucun objet n\'a ce nom (la première ligne contient les noms des colonnes ; les autres colonnes sont ignorées), séparées par « , », « ; » ou des tabulations'],
     'No items are created. An item that can have a NIC (its category has the NIC field) but has none yet gets a new NIC when a row has its name; choose LAN, WLAN or VPN in the preview' => [
         'Es werden keine Artikel angelegt. Ein Artikel, der eine NIC haben kann (seine Kategorie hat das NIC-Feld), aber noch keine hat, erhält eine neue NIC, wenn eine Zeile seinen Namen trägt; LAN, WLAN oder VPN wählen Sie in der Vorschau',
         'Aucun objet n\'est créé. Un objet qui peut avoir une NIC (sa catégorie a le champ NIC) mais n\'en a pas encore reçoit une nouvelle NIC quand une ligne porte son nom ; choisissez LAN, WLAN ou VPN dans l\'aperçu'],

@@ -17,7 +17,7 @@ and can be found again by search, QR labels or the phone scanner.
 - [Export](export) — PDF, Excel, CSV and XML
 - [Date alerts](date-alerts) — warranty, inspection and best-before warnings
 - [Install as an app](install-app) — PolStock on your phone's home screen
-- [Administration](admin) — users, settings, mail, backup, audit log
+- [Administration](admin) — users, settings, mail, import (CSV, photos, network addresses), backup, audit log
 
 ## Quick answers
 - **Move items to another collection?** See [Collections → Moving items](collections#moving-items-to-another-collection).

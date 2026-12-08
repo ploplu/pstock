@@ -37,7 +37,11 @@ The **Admin** area is for administrators. Its pages are grouped in the bar under
   for new items; separately for *Items* and *Food* collections.
 - **Custom fields** — extra fields: text, long text, number, date, yes/no, dropdown, URL, currency, IP address
   (IPv4/IPv6, optionally with /prefix; empty or "DHCP" is shown as DHCP; links open with http, or https when
-  *Open the address with https://* is ticked) or MAC address (any common notation, saved as `AA:BB:CC:DD:EE:FF`). A field applies to
+  *Open the address with https://* is ticked), MAC address (any common notation, saved as `AA:BB:CC:DD:EE:FF`) or
+**Network interface (NIC)**: a type (**LAN**, **WLAN** or **VPN**), an IP address (empty = DHCP) and a MAC address
+together. NIC addresses are listed on the [Network](network) page, checked for duplicates like IP and MAC fields, and
+can be filled from a router export with the [Network import](#network-import). Text, URL, IP, MAC and NIC fields can
+have **multiple values** (“+ Add” in the item form). A field applies to
   one category or to all; a field for all categories can be limited to one collection. Date fields can have a
   validity check. A **default value** is pre-filled on new items (not on duplicates); it must be valid for the field.
 - **Tags** — all tags with their number of items: rename one (renaming onto an existing name merges them), merge several ticked tags into one name, or delete a tag from all items. Similar-looking tags are pointed out.
@@ -50,8 +54,13 @@ The **Admin** area is for administrators. Its pages are grouped in the bar under
 **Admin → Site → Barcode lookup** switches the public product databases on or off (Open Food Facts, Open Beauty Facts, Open Pet Food Facts, Open Products Facts, UPCitemdb).
 
 ## Import
-**Admin → Settings → Import** adds or updates **items** or **locations** from a CSV file (from Excel: *Save as → CSV
-UTF-8*; `;` or `,` separated). **Upload and check** shows first what would happen — how many are new or changed, and
+The **Import** group of the admin bar brings data in from files: **CSV import** (items and locations), **Photo import**
+(photos from a zip file) and **Network import** (IP and MAC addresses). Each one shows a preview first; nothing is changed
+until you confirm.
+
+### CSV import
+**Admin → Import → CSV import** adds or updates **items** or **locations** from a CSV file (from Excel: *Save as → CSV
+UTF-8*; separated by `;`, `,` or tabs; UTF-8, UTF-16 and older Excel encodings are recognised). **Upload and check** shows first what would happen — how many are new or changed, and
 the problems per row. Nothing is imported while a row has a problem; fix the file and upload it again, then
 **Import now**. Every imported item and location appears in the audit log as *Imported*.
 
@@ -65,6 +74,56 @@ the problems per row. Nothing is imported while a row has a problem; fix the fil
   *Description*. Missing levels are created; for an existing location, type and description are updated.
 
 **Download the template** gives a file with the right column names to start from.
+
+### Photo import
+**Admin → Import → Photo import** adds photos to many items at once from a **zip file**. Each photo is named after the
+ID of its item:
+
+- `AB12CD.jpg` is a photo of the item with the ID `AB12CD`; `AB12CD_2.jpg` or `AB12CD_back.png` are more photos of the
+  same item.
+- JPG, PNG, GIF and WebP, at most 10 MB each. Folders inside the zip file don't matter; other files are ignored. The
+  upload limit of the server is shown on the page: split larger sets into several zip files.
+- **Use the part after the ID as photo label**: `AB12CD_back.jpg` gets the label “back”.
+- **Replace the items' current photos**: only for the items that have photos in the zip file. Unticked, the photos are
+  added to the existing ones.
+
+The preview lists every file with its item and its status: *Add*, *Already there*, *Ignored* (not a photo) or *Problem* with the reason (no item with this ID, larger than 10 MB, not a valid image, an item you may not change). An item
+without photos gets `<ID>.jpg` (or else the first by name) as its default photo; an item that has photos keeps its
+default. Photos an item already has are skipped, so the same zip file can be imported again safely.
+
+### Network import
+**Admin → Import → Network import** (also **📥 Network import** on the [Network](network) page) updates the IP and MAC
+addresses of the items' network interfaces (custom fields of the kind *Network interface (NIC)*) from a CSV file, for
+example the client list or DHCP export of a router.
+
+**The file:** the first row holds the column names. Used are **MAC Address**, **IP Address** and **Name**; if the file
+also has **Hostname** (the name the device reports), it is tried when *Name* finds no item. Other columns are ignored.
+Separated by `,`, `;` or tabs. German and French column names work too (*MAC-Adresse*, *Adresse IP*, …).
+
+**How a row finds its NIC:**
+1. By its **MAC address**: the NIC with that MAC gets the row's IP address.
+2. Otherwise by the **name of the item**, ignoring upper and lower case; `nas.home.lan` also finds the item “NAS”. On
+   that item: the NIC with the row's IP address gets the MAC, else its only NIC without a MAC, else its only NIC.
+3. An item that has **no NIC yet** but could have one (the NIC field applies to its category) gets a **new NIC** with
+   the row's addresses. Its type (LAN, WLAN or VPN) is suggested from the other NICs in the same network; change it in
+   the preview.
+
+No items are created.
+
+**The preview** lists every proposed change with old → new values, how it was found (MAC address or name) and notes:
+a NIC that used DHCP gets a fixed address, the IP address is also saved on another item, the name in the file differs
+from the item's. Tick the changes to make (**All / none** in the header) and click **Apply the ticked changes**. Two
+kinds start unticked:
+- a change that **replaces a MAC address**: a new network card, or another device with the same name?
+- items of a collection you cannot edit.
+
+Below the table, **row(s) not matched** lists the rows that found no item or no clear NIC (several items with this
+name, an item with several NICs, a second row for the same NIC), and **row(s) unreadable** the rows whose addresses are
+not valid. Rows whose NIC already has these addresses are counted as *already up to date*.
+
+When applying, each NIC is checked again: one that was changed since the preview is skipped with a message. Every
+change appears in the item's history and the audit log. Upload the same file again afterwards: only what is still
+different is proposed.
 
 ## Backup
 **Admin → Backup** saves everything — database and all photos — as one zip file. Download it to keep a copy elsewhere.

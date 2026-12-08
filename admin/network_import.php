@@ -172,7 +172,7 @@ layout_header('Network import', 'admin-network-import');
 <div class="card">
     <h2>How rows are matched</h2>
     <ul class="small">
-        <li>Columns: “MAC Address”, “IP Address” and “Name” (the first row holds the column names; other columns are ignored), separated by “,” or “;”.</li>
+        <li>Columns: “MAC Address”, “IP Address” and “Name”, or “Hostname” when no item has the name (the first row holds the column names; other columns are ignored), separated by “,”, “;” or tabs.</li>
         <li>No items are created. An item that can have a NIC (its category has the NIC field) but has none yet gets a new NIC when a row has its name; choose LAN, WLAN or VPN in the preview.</li>
         <li>A row is matched by its MAC address first: that NIC gets the row's IP address.</li>
         <li>Otherwise by the name of the item (“nas.home.lan” also finds “NAS”): the NIC with the row's IP address gets the MAC address, else the item's only NIC without a MAC address, else its only NIC.</li>
