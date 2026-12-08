@@ -96,6 +96,7 @@ layout_header('Network', 'network');
     </div>
     <div class="actions">
         <input type="search" id="net-filter" placeholder="Filter: address, item, MAC…" aria-label="Filter the addresses" autocomplete="off">
+        <?php if (is_admin()): ?><a class="btn btn-sm" href="<?= h(url('admin/network_import')) ?>">📥 Network import</a><?php endif; ?>
     </div>
 </div>
 

@@ -204,7 +204,7 @@ layout_header('Custom fields', 'admin-fields');
                 <label class="check"><input type="checkbox" name="multiple" value="1"<?= !empty($form['multiple']) ? ' checked' : '' ?>> Multiple values</label>
                 <p class="muted small hint-under">An item can have several values, e.g. several IP addresses: “+ Add” in the item form.</p>
             </div>
-            <p class="muted small" id="nic-hint">A network interface: type (LAN / WLAN), IP address (empty = DHCP) and MAC address.
+            <p class="muted small" id="nic-hint">A network interface: type (LAN / WLAN / VPN), IP address (empty = DHCP) and MAC address.
                 Its addresses are listed on the Network page and checked for duplicates like those of IP and MAC fields.</p>
             <label id="options-wrap">Dropdown options (one per line)
                 <textarea name="options" rows="4"><?= h($form['options']) ?></textarea>

@@ -1398,6 +1398,7 @@ return [
     'Price' => ['Preis', 'Prix'],
 
     // ---- Photo import (zip)
+    'CSV import' => ['CSV-Import', 'Import CSV'],
     'Photo import' => ['Fotoimport', 'Import de photos'],
     'Picture library' => ['Bildbibliothek', 'Bibliothèque d’images'],
     'Multiple values' => ['Mehrere Werte', 'Plusieurs valeurs'],
@@ -1405,7 +1406,7 @@ return [
     'Items can have several values' => ['Gegenstände können mehrere Werte haben', 'Les objets peuvent avoir plusieurs valeurs'],
     'An item can have several values, e.g. several IP addresses: “+ Add” in the item form' => ['Ein Gegenstand kann mehrere Werte haben, z. B. mehrere IP-Adressen: „+ Hinzufügen“ im Gegenstandsformular', 'Un objet peut avoir plusieurs valeurs, p. ex. plusieurs adresses IP : « + Ajouter » dans le formulaire d’objet'],
     'Network interface (NIC)' => ['Netzwerkschnittstelle (NIC)', 'Interface réseau (NIC)'],
-    'A network interface: type (LAN / WLAN), IP address (empty = DHCP) and MAC address' => ['Eine Netzwerkschnittstelle: Typ (LAN / WLAN), IP-Adresse (leer = DHCP) und MAC-Adresse', 'Une interface réseau : type (LAN / WLAN), adresse IP (vide = DHCP) et adresse MAC'],
+    'A network interface: type (LAN / WLAN / VPN), IP address (empty = DHCP) and MAC address' => ['Eine Netzwerkschnittstelle: Typ (LAN / WLAN / VPN), IP-Adresse (leer = DHCP) und MAC-Adresse', 'Une interface réseau : type (LAN / WLAN / VPN), adresse IP (vide = DHCP) et adresse MAC'],
     'Its addresses are listed on the Network page and checked for duplicates like those of IP and MAC fields' => ['Ihre Adressen erscheinen auf der Netzwerkseite und werden wie die von IP- und MAC-Feldern auf Doppelte geprüft', 'Ses adresses figurent sur la page Réseau et sont vérifiées pour les doublons comme celles des champs IP et MAC'],
     'The kind cannot be changed to or from NIC while {n} item(s) have a value in this field' => ['Die Art kann nicht von oder zu NIC geändert werden, solange {n} Gegenstand/Gegenstände einen Wert in diesem Feld haben', 'Le type ne peut pas être changé vers ou depuis NIC tant que {n} objet(s) ont une valeur dans ce champ'],
     '{n} item(s) have several values in this field: remove the extra values first, then switch off “Multiple values”' => ['{n} Gegenstand/Gegenstände haben mehrere Werte in diesem Feld: zuerst die zusätzlichen Werte entfernen, dann „Mehrere Werte“ ausschalten', '{n} objet(s) ont plusieurs valeurs dans ce champ : supprime d’abord les valeurs en trop, puis désactive « Plusieurs valeurs »'],
@@ -1727,4 +1728,76 @@ return [
     'Friday' => ['Freitag', 'Vendredi'],
     'Saturday' => ['Samstag', 'Samedi'],
     'Sunday' => ['Sonntag', 'Dimanche'],
+
+    // ---- Network import (admin/network_import.php, lib/network_import.php)
+    'Network import' => ['Netzwerk-Import', 'Import réseau'],
+    '📥 Network import' => ['📥 Netzwerk-Import', '📥 Import réseau'],
+    'Update the IP and MAC addresses of hosts with a network interface (NIC) from a CSV file, e.g. the client list of your router or DHCP server' => [
+        'IP- und MAC-Adressen von Geräten mit Netzwerkkarte (NIC) aus einer CSV-Datei aktualisieren, z. B. der Client-Liste des Routers oder DHCP-Servers',
+        'Mettre à jour les adresses IP et MAC des appareils avec une carte réseau (NIC) depuis un fichier CSV, p. ex. la liste des clients du routeur ou du serveur DHCP'],
+    'IP and MAC addresses of hosts' => ['IP- und MAC-Adressen von Geräten', 'Adresses IP et MAC des appareils'],
+    '{n} row(s): {c} change(s) to approve, {u} already up to date, {k} not matched, {e} unreadable' => [
+        '{n} Zeile(n): {c} Änderung(en) zu bestätigen, {u} schon aktuell, {k} nicht zugeordnet, {e} unlesbar',
+        '{n} ligne(s) : {c} modification(s) à approuver, {u} déjà à jour, {k} non attribuée(s), {e} illisible(s)'],
+    'Found by' => ['Gefunden über', 'Trouvé par'],
+    'Notes' => ['Hinweise', 'Remarques'],
+    'Why' => ['Grund', 'Raison'],
+    'All / none' => ['Alle / keine', 'Tout / rien'],
+    '(left out)' => ['(ausgelassen)', '(ignorées)'],
+    '{n} row(s) not matched' => ['{n} Zeile(n) nicht zugeordnet', '{n} ligne(s) non attribuée(s)'],
+    '{n} row(s) unreadable' => ['{n} Zeile(n) unlesbar', '{n} ligne(s) illisible(s)'],
+    'Unticked changes are left out. Changes that replace a MAC address are unticked at first: check them' => [
+        'Nicht angehakte Änderungen werden ausgelassen. Änderungen, die eine MAC-Adresse ersetzen, sind zunächst nicht angehakt: bitte prüfen',
+        'Les modifications non cochées sont ignorées. Celles qui remplacent une adresse MAC ne sont pas cochées au départ : vérifiez-les'],
+    'Apply the ticked changes' => ['Angehakte Änderungen übernehmen', 'Appliquer les modifications cochées'],
+    'Nothing to change' => ['Nichts zu ändern', 'Rien à modifier'],
+    'Nothing is changed yet: you see the proposed changes first and tick the ones to make' => [
+        'Noch wird nichts geändert: Sie sehen zuerst die vorgeschlagenen Änderungen und haken die gewünschten an',
+        'Rien n\'est encore modifié : vous voyez d\'abord les modifications proposées et cochez celles à faire'],
+    'How rows are matched' => ['Wie Zeilen zugeordnet werden', 'Comment les lignes sont attribuées'],
+    'Columns: “MAC Address”, “IP Address” and “Name” (the first row holds the column names; other columns are ignored), separated by “,” or “;”' => [
+        'Spalten: „MAC Address“, „IP Address“ und „Name“ (die erste Zeile enthält die Spaltennamen; andere Spalten werden ignoriert), getrennt durch „,“ oder „;“',
+        'Colonnes : « MAC Address », « IP Address » et « Name » (la première ligne contient les noms des colonnes ; les autres colonnes sont ignorées), séparées par « , » ou « ; »'],
+    'No items are created. An item that can have a NIC (its category has the NIC field) but has none yet gets a new NIC when a row has its name; choose LAN, WLAN or VPN in the preview' => [
+        'Es werden keine Artikel angelegt. Ein Artikel, der eine NIC haben kann (seine Kategorie hat das NIC-Feld), aber noch keine hat, erhält eine neue NIC, wenn eine Zeile seinen Namen trägt; LAN, WLAN oder VPN wählen Sie in der Vorschau',
+        'Aucun objet n\'est créé. Un objet qui peut avoir une NIC (sa catégorie a le champ NIC) mais n\'en a pas encore reçoit une nouvelle NIC quand une ligne porte son nom ; choisissez LAN, WLAN ou VPN dans l\'aperçu'],
+    'New NIC: the item had no network interface yet' => ['Neue NIC: der Artikel hatte noch keine Netzwerkkarte', 'Nouvelle NIC : l\'objet n\'avait pas encore de carte réseau'],
+    'new NIC' => ['neue NIC', 'nouvelle NIC'],
+    'NIC type' => ['NIC-Typ', 'Type de NIC'],
+    'A row is matched by its MAC address first: that NIC gets the row\'s IP address' => [
+        'Eine Zeile wird zuerst über ihre MAC-Adresse zugeordnet: diese NIC erhält die IP-Adresse der Zeile',
+        'Une ligne est d\'abord attribuée par son adresse MAC : cette NIC reçoit l\'adresse IP de la ligne'],
+    'Otherwise by the name of the item (“nas.home.lan” also finds “NAS”): the NIC with the row\'s IP address gets the MAC address, else the item\'s only NIC without a MAC address, else its only NIC' => [
+        'Sonst über den Namen des Artikels („nas.home.lan“ findet auch „NAS“): die NIC mit der IP-Adresse der Zeile erhält die MAC-Adresse, sonst die einzige NIC des Artikels ohne MAC-Adresse, sonst seine einzige NIC',
+        'Sinon par le nom de l\'objet (« nas.home.lan » trouve aussi « NAS ») : la NIC avec l\'adresse IP de la ligne reçoit l\'adresse MAC, sinon la seule NIC de l\'objet sans adresse MAC, sinon sa seule NIC'],
+    'A NIC that uses DHCP gets the row\'s IP address as a fixed address. Every change is recorded in the audit log' => [
+        'Eine NIC mit DHCP erhält die IP-Adresse der Zeile als feste Adresse. Jede Änderung wird im Protokoll festgehalten',
+        'Une NIC en DHCP reçoit l\'adresse IP de la ligne comme adresse fixe. Chaque modification est enregistrée dans le journal d\'audit'],
+    'The file needs a column “MAC Address” or “Name” (and “IP Address”)' => [
+        'Die Datei braucht eine Spalte „MAC Address“ oder „Name“ (und „IP Address“)',
+        'Le fichier doit contenir une colonne « MAC Address » ou « Name » (et « IP Address »)'],
+    'The file has column names but no rows below them ({n} line(s) read). Check that it is the complete export, saved as CSV' => [
+        'Die Datei hat Spaltennamen, aber keine Zeilen darunter ({n} Zeile(n) gelesen). Prüfen Sie, ob es der vollständige Export ist, als CSV gespeichert',
+        'Le fichier a des noms de colonnes mais aucune ligne en dessous ({n} ligne(s) lue(s)). Vérifiez qu\'il s\'agit de l\'export complet, enregistré en CSV'],
+    'No item has a network interface (NIC) yet' => ['Noch kein Artikel hat eine Netzwerkkarte (NIC)', 'Aucun objet n\'a encore de carte réseau (NIC)'],
+    '“{name}” is not a MAC address' => ['„{name}“ ist keine MAC-Adresse', '« {name} » n\'est pas une adresse MAC'],
+    '“{name}” is not an IP address' => ['„{name}“ ist keine IP-Adresse', '« {name} » n\'est pas une adresse IP'],
+    'This MAC address is saved on several items' => ['Diese MAC-Adresse ist bei mehreren Artikeln gespeichert', 'Cette adresse MAC est enregistrée sur plusieurs objets'],
+    'Several items have this name' => ['Mehrere Artikel haben diesen Namen', 'Plusieurs objets portent ce nom'],
+    'No item with a NIC has this MAC address or name' => ['Kein Artikel mit NIC hat diese MAC-Adresse oder diesen Namen', 'Aucun objet avec NIC n\'a cette adresse MAC ou ce nom'],
+    'No item with a NIC has this MAC address' => ['Kein Artikel mit NIC hat diese MAC-Adresse', 'Aucun objet avec NIC n\'a cette adresse MAC'],
+    '“{name}” has several NICs: it is not clear which one is meant' => ['„{name}“ hat mehrere NICs: unklar, welche gemeint ist', '« {name} » a plusieurs NIC : on ne sait pas laquelle est visée'],
+    'Row {n} already changes this NIC' => ['Zeile {n} ändert diese NIC bereits', 'La ligne {n} modifie déjà cette NIC'],
+    'Replaces the MAC address: a new network card, or another device with this name?' => [
+        'Ersetzt die MAC-Adresse: eine neue Netzwerkkarte oder ein anderes Gerät mit diesem Namen?',
+        'Remplace l\'adresse MAC : une nouvelle carte réseau, ou un autre appareil portant ce nom ?'],
+    'The NIC uses DHCP: the address becomes a fixed one' => ['Die NIC nutzt DHCP: die Adresse wird fest eingetragen', 'La NIC utilise DHCP : l\'adresse devient fixe'],
+    '{name} is also saved on: {items}' => ['{name} ist auch gespeichert bei: {items}', '{name} est aussi enregistrée sur : {items}'],
+    'Name in the file: {name}' => ['Name in der Datei: {name}', 'Nom dans le fichier : {name}'],
+    'Tick at least one change' => ['Mindestens eine Änderung anhaken', 'Cochez au moins une modification'],
+    'Network import done: {n} NIC(s) of {k} item(s) updated' => [
+        'Netzwerk-Import erledigt: {n} NIC(s) von {k} Artikel(n) aktualisiert',
+        'Import réseau terminé : {n} NIC mise(s) à jour sur {k} objet(s)'],
+    '{name}: you cannot edit items of this collection' => ['{name}: Sie können Artikel dieser Sammlung nicht bearbeiten', '{name} : vous ne pouvez pas modifier les objets de cette collection'],
+    '{name}: the NIC was changed in the meantime' => ['{name}: die NIC wurde inzwischen geändert', '{name} : la NIC a été modifiée entre-temps'],
 ];

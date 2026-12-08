@@ -65,7 +65,7 @@ const FIELD_TYPES = [
 const FIELD_MULTI_TYPES = ['text', 'url', 'ip', 'mac', 'nic'];
 
 /** Types of a network interface (custom field kind NIC). */
-const NIC_TYPES = ['LAN', 'WLAN'];
+const NIC_TYPES = ['LAN', 'WLAN', 'VPN'];
 
 /* ---------- Collection kinds ---------- */
 
@@ -1477,7 +1477,7 @@ function field_is_list(array $f): bool
 }
 
 /**
- * The entries of a stored value: a list of strings, or for a NIC of ['type' => 'LAN'|'WLAN', 'ip' => '', 'mac' => '']
+ * The entries of a stored value: a list of strings, or for a NIC of ['type' => 'LAN'|'WLAN'|'VPN', 'ip' => '', 'mac' => '']
  * (empty ip = DHCP). Fields with one value give [] or [value].
  */
 function field_entries(array $f, ?string $raw): array

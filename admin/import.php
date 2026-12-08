@@ -91,6 +91,7 @@ layout_header('Import', 'admin-import');
         <h1>Import</h1>
         <p class="muted">Add or update locations and items from a CSV file (Excel: <em>Save as → CSV UTF-8</em>).</p>
         <p class="muted small">Photos for many items at once: <a href="<?= h(url('admin/photo_import')) ?>">Photo import</a> (zip file).</p>
+        <p class="muted small">IP and MAC addresses of hosts: <a href="<?= h(url('admin/network_import')) ?>">Network import</a>.</p>
     </div>
 </div>
 

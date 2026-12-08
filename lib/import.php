@@ -21,12 +21,18 @@ function import_read_csv(string $path): array
     $raw = (string)file_get_contents($path);
     if (str_starts_with($raw, "\xEF\xBB\xBF")) {
         $raw = substr($raw, 3);
+    } elseif (str_starts_with($raw, "\xFF\xFE") || str_starts_with($raw, "\xFE\xFF")) {
+        // UTF-16 with BOM (Excel "Unicode text", Windows tools)
+        $raw = mb_convert_encoding(substr($raw, 2), 'UTF-8', str_starts_with($raw, "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE');
+    } elseif (strlen($raw) >= 4 && $raw[1] === "\0" && $raw[3] === "\0" && $raw[0] !== "\0") {
+        $raw = mb_convert_encoding($raw, 'UTF-8', 'UTF-16LE'); // UTF-16 without BOM
     } elseif (!mb_check_encoding($raw, 'UTF-8')) {
         $raw = mb_convert_encoding($raw, 'UTF-8', 'Windows-1252'); // older Excel versions
     }
     $raw = str_replace(["\r\n", "\r"], "\n", $raw);
     $first = strtok($raw, "\n") ?: '';
-    $delimiter = substr_count($first, ';') >= substr_count($first, ',') ? ';' : ',';
+    $counts = [';' => substr_count($first, ';'), ',' => substr_count($first, ','), "\t" => substr_count($first, "\t")];
+    $delimiter = array_search(max($counts), $counts, true); // the most frequent one; ";" on a tie (as before)
     $fh = fopen('php://temp', 'w+');
     fwrite($fh, $raw);
     rewind($fh);

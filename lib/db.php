@@ -957,7 +957,7 @@ function migrate(PDO $pdo): void
             SQL,
 
         // Custom fields with several values (custom_fields.multiple: text, URL, IP, MAC, NIC), stored as a JSON list in the
-        // one value row; the kind NIC (network interface) is always a JSON list of {"type": "LAN"|"WLAN", "ip": "", "mac": ""}
+        // one value row; the kind NIC (network interface) is always a JSON list of {"type": "LAN"|"WLAN"|"VPN", "ip": "", "mac": ""}
         // (lib/helpers.php field_entries()). Two views list the single values for SQL:
         //   item_field_entries: every value of the fields other than NIC (one row per entry of a list field)
         //   item_addresses:     every IP / MAC address of IP, MAC and NIC fields (nic = the NIC's type, else NULL)

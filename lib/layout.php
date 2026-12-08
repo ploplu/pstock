@@ -6,8 +6,8 @@ const NAV_ICONS = [
     'dashboard' => '🏠', 'items' => '📦', 'locations' => '📍', 'shopping' => '🛒',
     'advanced' => '🧰', 'labels' => '🏷️', 'activity' => '🕘', 'network' => '🌐', 'packing' => '🎒', 'batch' => '🔁', 'trash' => '🗑️', 'admin' => '⚙️',
     // admin bar: the groups and their pages
-    'Settings' => '⚙️', 'Users' => '👥', 'Locations' => '📍', 'Items' => '📦',
-    'admin-site' => '🏠', 'admin-themes' => '🎨', 'admin-mail' => '✉️', 'admin-backup' => '💾', 'admin-import' => '📥', 'admin-photo-import' => '🖼️', 'admin-library' => '🗃️', 'admin-translations' => '🌍',
+    'Settings' => '⚙️', 'Users' => '👥', 'Locations' => '📍', 'Items' => '📦', 'Import' => '📥',
+    'admin-site' => '🏠', 'admin-themes' => '🎨', 'admin-mail' => '✉️', 'admin-backup' => '💾', 'admin-import' => '📥', 'admin-photo-import' => '🖼️', 'admin-network-import' => '🌐','admin-library' => '🗃️', 'admin-translations' => '🌍', 'admin-update' => '🔄',
     'admin-users' => '👤', 'admin-collections' => '🗂️', 'admin-audit' => '📜',
     'admin-locations' => '📍', 'admin-location-types' => '🏷️',
     'admin-categories' => '📁', 'admin-types' => '🔖', 'admin-item-fields' => '📝', 'admin-fields' => '🧩', 'admin-alerts' => '⏰', 'admin-health' => '🩺', 'admin-tags' => '🏷',
@@ -143,7 +143,7 @@ function layout_header(string $title, string $active = '', array $trail = []): v
         // Admin pages in groups: the bar shows the groups, a second row the pages of the current group
         $groups = [
             // the site itself
-            'Settings'  => ['admin' => ['admin/', 'Site'], 'admin-themes' => ['admin/themes', 'Themes'], 'admin-mail' => ['admin/mail', 'Mail'], 'admin-backup' => ['admin/backup', 'Backup'], 'admin-import' => ['admin/import', 'Import'], 'admin-photo-import' => ['admin/photo_import', 'Photo import'],
+            'Settings'  => ['admin' => ['admin/', 'Site'], 'admin-themes' => ['admin/themes', 'Themes'], 'admin-mail' => ['admin/mail', 'Mail'], 'admin-backup' => ['admin/backup', 'Backup'],
                             'admin-translations' => ['admin/translations', 'Translations'], 'admin-update' => ['admin/update', 'Update']],
             // who may see what, and who did what
             'Users'     => ['admin-users' => ['admin/users', 'Users'], 'admin-collections' => ['admin/collections', 'Collections'],
@@ -153,6 +153,9 @@ function layout_header(string $title, string $active = '', array $trail = []): v
             'Items'     => ['admin-categories' => ['admin/categories', 'Categories'], 'admin-types' => ['admin/types', 'Types'],
                             'admin-item-fields' => ['admin/item_fields', 'Item fields'], 'admin-fields' => ['admin/fields', 'Custom fields'],
                             'admin-alerts' => ['admin/alerts', 'Date alerts'], 'admin-tags' => ['admin/tags', 'Tags'], 'admin-library' => ['admin/library', 'Picture library'], 'admin-health' => ['admin/health', 'Data check']],
+            // data from files: items and locations (CSV), photos (zip), IP and MAC addresses (CSV)
+            'Import'    => ['admin-import' => ['admin/import', 'CSV import'], 'admin-photo-import' => ['admin/photo_import', 'Photo import'],
+                            'admin-network-import' => ['admin/network_import', 'Network import']],
         ];
         if (!can_audit()) {
             unset($groups['Users']['admin-audit']);
