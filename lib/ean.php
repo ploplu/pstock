@@ -15,10 +15,44 @@ const EAN_SOURCES = [
     'Open Products Facts'  => 'https://world.openproductsfacts.org',
 ];
 
+// Books: an ISBN-13 is an EAN-13 starting with 978 or 979. These are asked first for such codes (and only for them).
+const EAN_BOOK_SOURCES = [
+    'Open Library' => 'https://openlibrary.org',
+    'Google Books' => 'https://books.google.com',
+];
+
 /** All lookup sites, in the order they are asked: name => home page. */
 function ean_sources_all(): array
 {
-    return EAN_SOURCES + ['UPCitemdb' => 'https://www.upcitemdb.com'];
+    return EAN_BOOK_SOURCES + EAN_SOURCES + ['UPCitemdb' => 'https://www.upcitemdb.com'];
+}
+
+/** Is this (normalized) barcode a book's ISBN-13? */
+function ean_is_isbn(string $ean): bool
+{
+    return strlen($ean) === 13 && (str_starts_with($ean, '978') || str_starts_with($ean, '979'));
+}
+
+/** An ISBN-10 (9 digits and a check digit or X) as ISBN-13, or null when it is none. */
+function isbn10_to_13(string $code): ?string
+{
+    $code = strtoupper($code);
+    if (!preg_match('/^\d{9}[\dX]$/', $code)) {
+        return null;
+    }
+    $sum = 0;
+    for ($i = 0; $i < 10; $i++) {
+        $sum += ($code[$i] === 'X' ? 10 : (int)$code[$i]) * (10 - $i);
+    }
+    if ($sum % 11 !== 0) {
+        return null;
+    }
+    $body = '978' . substr($code, 0, 9);
+    $check = 0;
+    foreach (str_split($body) as $i => $d) {
+        $check += (int)$d * ($i % 2 === 0 ? 1 : 3);
+    }
+    return $body . ((10 - $check % 10) % 10);
 }
 
 /** The lookup sites switched on in Admin → Site → Barcode lookup (setting "ean_sources_off": the names switched off). */
@@ -46,13 +80,16 @@ function ean_valid(string $code): bool
 
 /**
  * A typed or scanned barcode as the databases know it: digits only; an 8-digit UPC-E (small packs) becomes the
- * 12-digit UPC-A. Null when it is no valid product barcode.
+ * 12-digit UPC-A, a typed ISBN-10 the ISBN-13 (the barcode of the book). Null when it is no valid product barcode.
  */
 function ean_normalize(string $code): ?string
 {
     $code = preg_replace('/[\s-]/', '', $code);
     if (ean_valid($code)) {
         return $code;
+    }
+    if ($isbn = isbn10_to_13($code)) {
+        return $isbn;
     }
     if (preg_match('/^[01]\d{7}$/', $code)) {
         $d = substr($code, 1, 6);
@@ -72,7 +109,7 @@ function ean_normalize(string $code): ?string
 /* ---------- The EAN custom field: where an item keeps its product barcode ---------- */
 
 /** Names (lower case, letters and digits only) of custom fields that hold an item's product barcode. */
-const EAN_FIELD_NAMES = ['ean', 'ean13', 'eancode', 'gtin', 'upc', 'barcode', 'strichcode', 'codebarres'];
+const EAN_FIELD_NAMES = ['ean', 'ean13', 'eancode', 'gtin', 'upc', 'barcode', 'strichcode', 'codebarres', 'isbn', 'isbn13'];
 
 function ean_field_name_matches(string $name): bool
 {
@@ -156,12 +193,21 @@ const EAN_CUSTOM_FIELDS = [
     'quantity'    => ['packagequantity', 'packagingquantity', 'package', 'packagesize', 'packaging', 'packsize', 'size',
                       'contents', 'content', 'netcontent', 'netquantity', 'netweight', 'weight', 'volume',
                       'inhalt', 'füllmenge', 'packungsgröße', 'packungsinhalt', 'nettogewicht', 'contenance', 'poids'],
-    'description' => ['description', 'productdescription', 'beschreibung', 'produktbeschreibung', 'details'],
+    'description' => ['description', 'productdescription', 'beschreibung', 'produktbeschreibung', 'details', 'summary', 'zusammenfassung', 'résumé', 'resume'],
+    // books (Open Library, Google Books)
+    'authors'     => ['author', 'authors', 'autor', 'autoren', 'autorin', 'auteur', 'auteurs', 'writer'],
+    'publisher'   => ['publisher', 'verlag', 'editeur', 'éditeur', 'edition', 'éditions', 'maisondédition'],
+    'year'        => ['year', 'publicationyear', 'published', 'jahr', 'erscheinungsjahr', 'année', 'annee', 'annéedepublication'],
+    'pages'       => ['pages', 'seiten', 'seitenzahl', 'pagecount', 'nombredepages'],
+    'language'    => ['language', 'sprache', 'langue'],
+    'series'      => ['series', 'reihe', 'serie', 'série'],
+    'format'      => ['format', 'bookformat', 'einband', 'bindung', 'ausgabe', 'reliure'],
 ];
 
 /**
  * Values for the custom fields named like brand, package quantity or description (see EAN_CUSTOM_FIELDS), as
  * [field id => value]. Number fields get the leading number ("400 g" → 400), select fields only a matching option.
+ * A list (the authors of a book) goes into a text field with several values as a JSON list, else joined with ", ".
  */
 function ean_custom_field_values(array $product, array $fields): array
 {
@@ -169,14 +215,17 @@ function ean_custom_field_values(array $product, array $fields): array
     foreach ($fields as $f) {
         $key = preg_replace('/[^\p{L}\p{N}]/u', '', mb_strtolower((string)$f['name']));
         foreach (EAN_CUSTOM_FIELDS as $data => $names) {
-            $value = trim((string)($product[$data] ?? ''));
+            $raw = $product[$data] ?? '';
+            $list = array_values(array_filter(array_map(fn($v) => preg_replace('/\s+/u', ' ', trim((string)$v)), is_array($raw) ? $raw : [$raw]), fn($v) => $v !== ''));
+            $value = is_array($raw) ? implode(', ', $list) : trim((string)$raw);
             if ($value === '' || !in_array($key, $names, true)) {
                 continue;
             }
             switch ($f['field_type']) {
                 case 'text':
                 case 'textarea':
-                    $out[(int)$f['id']] = $f['field_type'] === 'text' ? preg_replace('/\s+/', ' ', $value) : $value;
+                    $out[(int)$f['id']] = field_allows_many($f) ? json_encode($list, JSON_UNESCAPED_UNICODE)
+                        : ($f['field_type'] === 'text' ? preg_replace('/\s+/', ' ', $value) : $value);
                     break;
                 case 'number':
                     if (preg_match('/\d+(?:[.,]\d+)?/', $value, $m)) {
@@ -194,6 +243,18 @@ function ean_custom_field_values(array $product, array $fields): array
         }
     }
     return $out;
+}
+
+/**
+ * The product's brand for the item's Brand field: for a book the authors, unless one of these fields (those of the
+ * item's category) takes the authors — then the Brand stays empty.
+ */
+function ean_item_brand(array $product, array $fields): string
+{
+    if (!empty($product['authors']) && ean_custom_field_values(['authors' => $product['authors']], $fields)) {
+        return '';
+    }
+    return (string)($product['brand'] ?? '');
 }
 
 /** GET a JSON document; null on any error. */
@@ -219,6 +280,108 @@ function ean_http_json(string $url): ?array
     return is_array($data) ? $data + ['_http' => $code] : null;
 }
 
+// "not found" answers for ISBNs cached before this date were asked without the book sources: asked again
+const EAN_BOOKS_SINCE = '2026-12-26';
+
+// Book languages as the sources give them (ISO 639-1 / -2 codes) => name
+const EAN_BOOK_LANGUAGES = ['de' => 'German', 'ger' => 'German', 'deu' => 'German', 'en' => 'English', 'eng' => 'English',
+    'fr' => 'French', 'fre' => 'French', 'fra' => 'French', 'lb' => 'Luxembourgish', 'ltz' => 'Luxembourgish',
+    'it' => 'Italian', 'ita' => 'Italian', 'es' => 'Spanish', 'spa' => 'Spanish', 'nl' => 'Dutch', 'dut' => 'Dutch', 'nld' => 'Dutch',
+    'pt' => 'Portuguese', 'por' => 'Portuguese', 'la' => 'Latin', 'lat' => 'Latin'];
+
+/**
+ * A book by its ISBN-13 from Open Library, then Google Books (those switched on): the product array of ean_lookup()
+ * with the book's data: name = title (: subtitle), brand = the authors, plus 'authors' (list), 'publisher', 'year',
+ * 'pages', 'language', 'series'. The first source that knows the book is the source; data it lacks (often the summary
+ * and the language) is taken from the other one. $reachedAll is set to false when a source did not answer.
+ */
+function ean_book_lookup(string $isbn, bool &$reachedAll): ?array
+{
+    $enabled = ean_sources_enabled();
+    $https = fn(string $url): string => preg_replace('~^http://~i', 'https://', trim($url));
+    $year = fn($date): string => preg_match('/\b(1[4-9]\d\d|20\d\d)\b/', (string)$date, $m) ? $m[1] : '';
+    $lang = fn(string $code): string => EAN_BOOK_LANGUAGES[strtolower($code)] ?? $code;
+    $found = [];
+
+    if (in_array('Open Library', $enabled, true)) {
+        $data = ean_http_json('https://openlibrary.org/api/books?bibkeys=ISBN:' . $isbn . '&format=json&jscmd=data');
+        $b = $data['ISBN:' . $isbn] ?? null;
+        if ($data === null) {
+            $reachedAll = false;
+        } elseif (is_array($b) && trim((string)($b['title'] ?? '')) !== '') {
+            $notes = $b['notes'] ?? '';
+            $found[] = [
+                'name'      => trim($b['title'] . (trim((string)($b['subtitle'] ?? '')) !== '' ? ': ' . $b['subtitle'] : '')),
+                'authors'   => array_values(array_filter(array_map(fn($a) => trim((string)($a['name'] ?? '')), (array)($b['authors'] ?? [])))),
+                'publisher' => trim((string)($b['publishers'][0]['name'] ?? '')),
+                'year'      => $year($b['publish_date'] ?? ''),
+                'pages'     => (string)($b['number_of_pages'] ?? ''),
+                'language'  => '',
+                'series'    => '',
+                'description' => is_array($notes) ? (string)($notes['value'] ?? '') : (string)$notes,
+                'image'     => $https((string)($b['cover']['medium'] ?? $b['cover']['small'] ?? '')),
+                'photo'     => $https((string)($b['cover']['large'] ?? $b['cover']['medium'] ?? '')),
+                'source'    => 'Open Library',
+                'url'       => $https((string)($b['url'] ?? 'https://openlibrary.org/isbn/' . $isbn)),
+                'format'    => '',
+            ];
+            // the edition record has what the data API leaves out: language, series, format, often the back-cover text
+            $e = ean_http_json('https://openlibrary.org/isbn/' . $isbn . '.json');
+            if (is_array($e)) {
+                $desc = $e['description'] ?? '';
+                $desc = trim(is_array($desc) ? (string)($desc['value'] ?? '') : (string)$desc);
+                $code = basename((string)($e['languages'][0]['key'] ?? ''));
+                $found[0]['language'] = $code !== '' ? $lang($code) : '';
+                $found[0]['series'] = trim((string)(is_array($e['series'] ?? null) ? ($e['series'][0] ?? '') : ($e['series'] ?? '')));
+                $found[0]['format'] = ucfirst(mb_strtolower(trim((string)($e['physical_format'] ?? ''))));
+                if ($found[0]['description'] === '' && $desc !== '') {
+                    $found[0]['description'] = $desc;
+                }
+            }
+        }
+    }
+
+    // Google Books: when Open Library doesn't know the book, or to fill in what it lacks
+    $missing = !$found || array_filter(['description', 'language', 'pages', 'publisher', 'year', 'photo'], fn($k) => $found[0][$k] === '') || !$found[0]['authors'];
+    if ($missing && in_array('Google Books', $enabled, true)) {
+        $data = ean_http_json('https://www.googleapis.com/books/v1/volumes?q=isbn:' . $isbn);
+        $v = $data['items'][0]['volumeInfo'] ?? null;
+        if ($data === null) {
+            $reachedAll = false;
+        } elseif (is_array($v) && trim((string)($v['title'] ?? '')) !== '') {
+            $thumb = $https(str_replace('&edge=curl', '', (string)($v['imageLinks']['thumbnail'] ?? '')));
+            $found[] = [
+                'name'      => trim($v['title'] . (trim((string)($v['subtitle'] ?? '')) !== '' ? ': ' . $v['subtitle'] : '')),
+                'authors'   => array_values(array_filter(array_map(fn($a) => trim((string)$a), (array)($v['authors'] ?? [])))),
+                'publisher' => trim((string)($v['publisher'] ?? '')),
+                'year'      => $year($v['publishedDate'] ?? ''),
+                'pages'     => (string)($v['pageCount'] ?? ''),
+                'language'  => $lang((string)($v['language'] ?? '')),
+                'series'    => '',
+                'description' => trim(html_entity_decode(strip_tags((string)($v['description'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+                'image'     => $https(str_replace('&edge=curl', '', (string)($v['imageLinks']['smallThumbnail'] ?? ''))) ?: $thumb,
+                'photo'     => $thumb,
+                'source'    => 'Google Books',
+                'url'       => $https((string)($v['infoLink'] ?? 'https://books.google.com/books?vid=ISBN' . $isbn)),
+                'format'    => '',
+            ];
+        }
+    }
+    if (!$found) {
+        return null;
+    }
+    $book = $found[0];
+    foreach ($found[1] ?? [] as $k => $v) {
+        if (!in_array($k, ['name', 'source', 'url'], true) && ($book[$k] === '' || $book[$k] === [])) {
+            $book[$k] = $v; // what the first source lacks
+        }
+    }
+    $book['pages'] = $book['pages'] !== '0' ? $book['pages'] : '';
+    $book['brand'] = implode(', ', $book['authors']);
+    $book['quantity'] = '';
+    return $book;
+}
+
 /**
  * Product data for a barcode: ['name', 'brand', 'quantity', 'description', 'image' (small), 'photo' (larger, for the item photo), 'source', 'url'], or null when no database knows it.
  * $cachedOnly: never go online (item form prefill).
@@ -230,6 +393,8 @@ function ean_lookup(string $ean, bool $cachedOnly = false): ?array
         $age = time() - strtotime($row['fetched_at']);
         $cached = $row['data'] !== null ? json_decode($row['data'], true) : null;
         $stale = is_array($cached) && !array_key_exists('description', $cached); // cached before descriptions were kept
+        // books: asked again once when cached before the book sources were added (lib/ean.php EAN_BOOK_SOURCES)
+        $stale = $stale || (ean_is_isbn($ean) && (is_array($cached) ? !array_key_exists('authors', $cached) : $row['fetched_at'] < EAN_BOOKS_SINCE));
         if ($cachedOnly || (!$stale && $age < ($cached !== null ? 90 : 7) * 86400)) {
             return is_array($cached) ? $cached + ['description' => ''] : null;
         }
@@ -239,13 +404,16 @@ function ean_lookup(string $ean, bool $cachedOnly = false): ?array
     }
     $product = null;
     $reachedAll = true; // were all sources answering? (otherwise "not found" isn't cached)
+    if (ean_is_isbn($ean)) {
+        $product = ean_book_lookup($ean, $reachedAll);
+    }
     // The Open … Facts databases share one product list: for a code of another database they answer
     // "product found with a different product type: petfood", so the right database is asked next
     $byType = ['food' => 'Open Food Facts', 'beauty' => 'Open Beauty Facts', 'petfood' => 'Open Pet Food Facts', 'product' => 'Open Products Facts'];
     $enabled = ean_sources_enabled();
     $queue = array_values(array_intersect(array_keys(EAN_SOURCES), $enabled));
     $asked = [];
-    while ($queue) {
+    while (!$product && $queue) {
         $source = array_shift($queue);
         if (isset($asked[$source])) {
             continue;
@@ -297,7 +465,9 @@ function ean_lookup(string $ean, bool $cachedOnly = false): ?array
     }
     if ($product) {
         foreach ($product as $k => $v) {
-            $product[$k] = mb_substr(trim((string)$v), 0, $k === 'description' ? 2000 : 300);
+            $product[$k] = is_array($v) // the authors of a book
+                ? array_values(array_filter(array_map(fn($x) => mb_substr(trim((string)$x), 0, 300), $v), fn($x) => $x !== ''))
+                : mb_substr(trim((string)$v), 0, $k === 'description' ? 2000 : 300);
         }
         $product['quantity'] = preg_replace('/\s+(?:e|℮)$/u', '', $product['quantity']); // "400 g e": the ℮ (estimated) sign
         if ($product['description'] === $product['name']) {
@@ -327,7 +497,7 @@ function ean_photo_url(array $product): string
  * Download a product photo for an item: https only, public hosts only (no redirects, the checked address is pinned),
  * at most IMAGE_MAX_BYTES, and it must be a JPG/PNG/GIF/WebP image. Returns [temp file, extension] or null.
  */
-function ean_photo_download(string $url): ?array
+function ean_photo_download(string $url, int $redirects = 3): ?array
 {
     $parts = parse_url($url);
     $host = $parts['host'] ?? '';
@@ -355,7 +525,12 @@ function ean_photo_download(string $url): ?array
     ]);
     $body = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $next = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
     curl_close($ch);
+    // a redirect (Open Library covers → archive.org) is followed by hand, so each address is checked like the first
+    if (in_array($code, [301, 302, 303, 307, 308], true) && $next !== '' && $redirects > 0) {
+        return ean_photo_download($next, $redirects - 1);
+    }
     if (!is_string($body) || $code !== 200 || $body === '' || strlen($body) > IMAGE_MAX_BYTES) {
         return null;
     }
@@ -458,4 +633,58 @@ function ean_list_thumbs(array $items, array $haveOwn): array
         }
     }
     return $out;
+}
+
+/* ---------- Books ---------- */
+
+/**
+ * The item category "Book" with its custom fields (Admin → Item categories → + Book category, and a new collection of the
+ * kind Books): created when missing; fields the category (or every category) already has by name are skipped, so it
+ * can run again. Returns [category id, names of the fields added].
+ */
+function book_category_ensure(): array
+{
+    $pdo = db();
+    $own = !$pdo->inTransaction();
+    if ($own) {
+        $pdo->beginTransaction();
+    }
+    $catId = (int)q("SELECT id FROM item_categories WHERE name = 'Book' COLLATE NOCASE")->fetchColumn();
+    if (!$catId) {
+        $features = ['feat_subitems' => 0, 'feat_maintenance' => 0] + array_fill_keys(array_keys(CATEGORY_FEATURES), 1);
+        $feat = array_keys(CATEGORY_FEATURES);
+        q('INSERT INTO item_categories (name, description, shopping, ' . implode(', ', $feat) . ') VALUES (?, ?, 1' . str_repeat(', ?', count($feat)) . ')',
+            ['Book', 'Books: scan or type the ISBN to fill in the title, authors, publisher and cover.', ...array_map(fn($k) => $features[$k], $feat)]);
+        $catId = (int)$pdo->lastInsertId();
+        audit_record('item_category', $catId, 'Book', []);
+    }
+    $have = array_map('mb_strtolower', q('SELECT name FROM custom_fields WHERE item_category_id = ? OR (item_category_id IS NULL AND collection_id IS NULL)', [$catId])->fetchAll(PDO::FETCH_COLUMN));
+    $presetFields = [ // name, kind, options, several values, comment
+        ['ISBN', 'text', null, 0, 'The barcode on the back (978… / 979…); an ISBN-10 is converted.'],
+        ['Author', 'text', null, 1, null],
+        ['Publisher', 'text', null, 0, null],
+        ['Year', 'number', null, 0, null],
+        ['Pages', 'number', null, 0, null],
+        ['Language', 'text', null, 0, null],
+        ['Series', 'text', null, 0, null],
+        ['Volume', 'number', null, 0, 'Number in the series'],
+        ['Format', 'select', "Hardcover\nPaperback\nE-book\nAudiobook", 0, null],
+        ['Read status', 'select', "Unread\nReading\nRead", 0, null],
+        ['Rating', 'select', "★\n★★\n★★★\n★★★★\n★★★★★", 0, null],
+        ['Summary', 'textarea', null, 0, null],
+    ];
+    $added = [];
+    foreach ($presetFields as $i => [$fname, $kind, $options, $many, $comment]) {
+        if (in_array(mb_strtolower($fname), $have, true)) {
+            continue;
+        }
+        q('INSERT INTO custom_fields (name, field_type, options, required, sort_order, item_category_id, collection_id, validity, warn_days, default_value, guest_visible, comment, multiple)
+           VALUES (?, ?, ?, 0, ?, ?, NULL, 0, 30, NULL, 0, ?, ?)', [$fname, $kind, $options, ($i + 1) * 10, $catId, $comment, $many]);
+        audit_record('custom_field', (int)$pdo->lastInsertId(), $fname, []);
+        $added[] = $fname;
+    }
+    if ($own) {
+        $pdo->commit();
+    }
+    return [$catId, $added];
 }

@@ -38,7 +38,7 @@ Items that don't belong to any collection (e.g. from before collections existed)
 ## Managing collections (administrators)
 In **Admin → Collections**:
 - create, rename and describe collections;
-- set the **kind**: *Items* or *Food* (can be changed at any time, stored values are kept);
+- set the **kind**: *Items*, *Food* or *Books* (can be changed at any time, stored values are kept);
 - set a **default category**, preselected for new items;
 - delete an empty collection.
 
@@ -52,3 +52,12 @@ For a pantry, freezer or cellar, set the kind to **Food**:
 - an item page has **Use** (subtract an amount; at 0 the item is used up) and **Used up**. Edit the item to restock it.
 
 Food collections have their own field layout and default values in **Admin → Item fields** (tab *Food collections*).
+
+## Books collections
+For a library, set the kind to **Books**:
+- the item form hides *Brand*, *Model*, *Type*, *Best before* and *Part of* (the authors are a custom field); change it in
+  **Admin → Item fields** (tab *Books*);
+- saved without a default category, the collection gets the category **Book** with its fields (ISBN, Author, Publisher,
+  Year …), created if needed, as default category.
+
+Scanning a book's ISBN fills in the title, authors and cover: see [Books](books).

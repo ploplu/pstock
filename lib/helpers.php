@@ -71,7 +71,9 @@ const NIC_TYPES = ['LAN', 'WLAN', 'VPN'];
 
 // Food collections: best-before dates, quantities with a unit (also below 1), "use" / "used up" on the item page,
 // and their own field layout (Admin → Item fields)
-const COLLECTION_KINDS = ['items' => 'Items', 'food' => 'Food'];
+// Books collections: their own field layout (Brand, Model, Type, Best before hidden: the authors are a custom field)
+// and the category "Book" with its fields as their default category (lib/ean.php book_category_ensure())
+const COLLECTION_KINDS = ['items' => 'Items', 'food' => 'Food', 'books' => 'Books'];
 
 // Suggested quantity units for food (any text is allowed)
 const FOOD_UNITS = ['pcs', 'g', 'kg', 'ml', 'l', 'pack', 'can', 'jar', 'bottle', 'bag'];
@@ -231,7 +233,7 @@ function item_apply_default(array &$item, array &$tags, string $key, string $val
             }
             break;
         case 'location':
-            if (isset(locations_all()[(int)$value])) {
+            if (isset(locations_all()[(int)$value]) && location_takes_items((int)$value)) {
                 $item['location_id'] = (int)$value;
             }
             break;
@@ -253,8 +255,9 @@ function item_apply_default(array &$item, array &$tags, string $key, string $val
     }
 }
 
-// Hidden by default: best-before dates for ordinary items; models and sub-items for food
-const ITEM_FIELDS_HIDDEN_DEFAULT = ['items' => ['best_before'], 'food' => ['model', 'parent']];
+// Hidden by default: best-before dates for ordinary items; models and sub-items for food; brand (the authors are a
+// custom field), model, type, best-before dates and sub-items for books
+const ITEM_FIELDS_HIDDEN_DEFAULT = ['items' => ['best_before'], 'food' => ['model', 'parent'], 'books' => ['brand', 'model', 'type', 'best_before', 'parent']];
 
 /** Settings key of a layout setting for a collection kind: item_field_order, item_field_order_food, … */
 function item_layout_key(string $base, string $kind): string
@@ -617,8 +620,34 @@ function location_descendants(int $id): array
     return $ids;
 }
 
-/** <option> list of the location tree, optionally hiding one subtree (to prevent cycles). */
-function location_options(?int $selected, ?int $excludeSubtree = null, int $parent = 0, int $depth = 0): string
+/** False for a location with "content in description" (Admin → Locations): its content is described, it takes no items. */
+function location_takes_items(?int $id): bool
+{
+    return empty(locations_all()[(int)$id]['content_in_description']);
+}
+
+/** Message for an item put into a location that takes no items. */
+function location_no_items_message(int $id): string
+{
+    return t('“{name}” takes no items: its content is in the description.', ['name' => location_path_text($id)]);
+}
+
+/** Item counts per location (location id => n): a location with "content in description" counts as 1 item. */
+function location_item_counts(array $direct): array
+{
+    foreach (locations_all() as $id => $loc) {
+        if (!empty($loc['content_in_description'])) {
+            $direct[$id] = 1;
+        }
+    }
+    return $direct;
+}
+
+/**
+ * <option> list of the location tree, optionally hiding one subtree (to prevent cycles).
+ * $forItems: the list picks an item's location, so locations with "content in description" can't be chosen.
+ */
+function location_options(?int $selected, ?int $excludeSubtree = null, int $parent = 0, int $depth = 0, bool $forItems = false): string
 {
     static $children = null;
     if ($depth === 0) {
@@ -630,10 +659,11 @@ function location_options(?int $selected, ?int $excludeSubtree = null, int $pare
         if ($excludeSubtree !== null && $id === $excludeSubtree) {
             continue;
         }
-        $label = str_repeat('    ', $depth) . ($depth ? '└ ' : '') . location_icon($loc) . ' ' . $loc['name'] ;
-        $out .= '<option value="' . $id . '"' . ($selected === $id ? ' selected' : '') . '>'
+        $closed = $forItems && !empty($loc['content_in_description']);
+        $label = str_repeat('    ', $depth) . ($depth ? '└ ' : '') . location_icon($loc) . ' ' . $loc['name'] . ($closed ? ' (' . t('content in description') . ')' : '');
+        $out .= '<option value="' . $id . '"' . ($selected === $id ? ' selected' : '') . ($closed ? ' disabled' : '') . '>'
             . str_replace(' ', '&nbsp;', h($label)) . '</option>';
-        $out .= location_options($selected, $excludeSubtree, $id, $depth + 1);
+        $out .= location_options($selected, $excludeSubtree, $id, $depth + 1, $forItems);
     }
     return $out;
 }

@@ -45,6 +45,13 @@ if (is_post()) {
         }
         if (!$errors) {
             try {
+                // a Books collection without a default category gets the category "Book" with its fields (created when missing)
+                $bookNote = '';
+                if ($form['kind'] === 'books' && $form['default_category_id'] === null) {
+                    require_once __DIR__ . '/../lib/ean.php';
+                    [$form['default_category_id'], $addedFields] = book_category_ensure();
+                    $bookNote = ' ' . t('Its default category is “Book”{fields}.', ['fields' => $addedFields ? ' (' . t('new, with the fields {list}', ['list' => implode(', ', $addedFields)]) . ')' : '']);
+                }
                 $data = [$form['name'], $form['description'] !== '' ? $form['description'] : null, $form['kind'], $form['default_category_id']];
                 $auditBefore = $id ? audit_snapshot('collection', $id) : [];
                 if ($id) {
@@ -54,6 +61,9 @@ if (is_post()) {
                 }
                 audit_record('collection', $id ?: (int)db()->lastInsertId(), $form['name'], $auditBefore);
                 flash("Collection “{$form['name']}” saved.");
+                if ($bookNote !== '') {
+                    flash(trim($bookNote));
+                }
                 redirect(url('admin/collections'));
             } catch (PDOException $e) {
                 if ($e->getCode() !== '23000') {
@@ -139,6 +149,8 @@ layout_header('Collections', 'admin-collections');
             <p class="muted small hint-under">Food collections have best-before dates (with date alerts), quantities with a unit and
                 “use” / “used up” buttons, and their own field layout in <a href="<?= h(url('admin/item_fields', ['kind' => 'food'])) ?>">Item fields</a>.
                 The kind can be changed any time; stored values are kept.</p>
+            <p class="muted small hint-under">Books collections have their own <a href="<?= h(url('admin/item_fields', ['kind' => 'books'])) ?>">field layout</a> (no brand, model or type)
+                and, without a default category, get the category “Book” with ISBN, Author, Publisher, Year … (<a href="<?= ROOT ?>help/books">Books</a>).</p>
             <label>Default category
                 <select name="default_category_id">
                     <option value="">— none —</option>

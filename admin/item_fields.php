@@ -209,7 +209,7 @@ function default_input(string $key, string $kind, array $defaults): string
             }
             return '<select' . $attr . '>' . $o . '</select>';
         case 'location':
-            return '<select' . $attr . '><option value="">—</option>' . location_options($v !== '' ? (int)$v : null) . '</select>';
+            return '<select' . $attr . '><option value="">—</option>' . location_options($v !== '' ? (int)$v : null, forItems: true) . '</select>';
         case 'active':
             return '<select' . $attr . '>' . $opt('', '—', $v) . $opt('1', 'Active', $v) . $opt('0', 'Inactive', $v) . '</select>';
         case 'buy_date':

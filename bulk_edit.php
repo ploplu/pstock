@@ -147,6 +147,8 @@ if (($_POST['step'] ?? '') === 'apply') {
         $newLocation = (int)$val('location_id');
         if (!isset(locations_all()[$newLocation])) {
             $errors[] = 'Please choose a location.';
+        } elseif (!location_takes_items($newLocation)) {
+            $errors[] = location_no_items_message($newLocation);
         }
     }
     // Part of another item (validated per item); empty = top-level
@@ -498,7 +500,7 @@ layout_header('Edit ' . count($items) . ' items', 'items');
         <?= bulk_row('purchase_from', 'Purchased from', '<input type="text" name="purchase_from" value="' . $post('purchase_from') . '" placeholder="empty = remove">', $on('purchase_from')) ?>
         <?= bulk_row('purchase_price', 'Purchase price', '<span class="money-input"><input type="text" inputmode="decimal" name="purchase_price" value="' . $post('purchase_price') . '" placeholder="empty = remove"><span class="money-symbol">' . h(site_currency()['symbol']) . '</span></span>', $on('purchase_price')) ?>
         <?= bulk_row('location_id', 'Location', '<select name="location_id"><option value="">— choose —</option>'
-            . location_options(isset($_POST['location_id']) ? (int)$_POST['location_id'] : null) . '</select>'
+            . location_options(isset($_POST['location_id']) ? (int)$_POST['location_id'] : null, forItems: true) . '</select>'
             . '<p class="muted small">Sub-items keep the location of their parent; the sub-items of moved items move with them.</p>', $on('location_id')) ?>
         <?= bulk_row('parent', 'Part of', '<input type="text" name="parent_code" list="item-parent-list" autocomplete="off" value="' . $post('parent_code') . '" placeholder="ID of the parent item; empty = not part of an item">'
             . item_parent_datalist(false)

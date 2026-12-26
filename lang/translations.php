@@ -1800,4 +1800,48 @@ return [
         'Import réseau terminé : {n} NIC mise(s) à jour sur {k} objet(s)'],
     '{name}: you cannot edit items of this collection' => ['{name}: Sie können Artikel dieser Sammlung nicht bearbeiten', '{name} : vous ne pouvez pas modifier les objets de cette collection'],
     '{name}: the NIC was changed in the meantime' => ['{name}: die NIC wurde inzwischen geändert', '{name} : la NIC a été modifiée entre-temps'],
+
+    // ---- Locations with "content in description"
+    'Content in description' => ['Inhalt in der Beschreibung', 'Contenu dans la description'],
+    'content in description' => ['Inhalt in der Beschreibung', 'contenu dans la description'],
+    'Content of' => ['Inhalt von', 'Contenu de'],
+    'Content of {name}' => ['Inhalt von {name}', 'Contenu de {name}'],
+    '“{name}” takes no items: its content is in the description' => ['„{name}“ nimmt keine Artikel auf: sein Inhalt steht in der Beschreibung', '« {name} » ne prend pas d\'objets : son contenu est dans la description'],
+    '“Content in description” needs a description of the content' => ['„Inhalt in der Beschreibung“ braucht eine Beschreibung des Inhalts', '« Contenu dans la description » demande une description du contenu'],
+    '“Content in description” is only possible without items: {n} item(s) are still here (in all collections). Move them first' => [
+        '„Inhalt in der Beschreibung“ geht nur ohne Artikel: {n} Artikel sind noch hier (in allen Sammlungen). Verschieben Sie sie zuerst',
+        '« Contenu dans la description » n\'est possible que sans objets : {n} objet(s) sont encore ici (dans toutes les collections). Déplacez-les d\'abord'],
+    'The content of this location is written in the description: no items can be added here, and it counts as 1 item' => [
+        'Der Inhalt dieses Ortes steht in der Beschreibung: hier können keine Artikel hinzugefügt werden, und er zählt als 1 Artikel',
+        'Le contenu de cet emplacement est écrit dans la description : aucun objet ne peut y être ajouté, et il compte pour 1 objet'],
+    'The content of this location is in its description: no items can be added here' => [
+        'Der Inhalt dieses Ortes steht in seiner Beschreibung: hier können keine Artikel hinzugefügt werden',
+        'Le contenu de cet emplacement est dans sa description : aucun objet ne peut y être ajouté'],
+    // ---- Books (ISBN lookup, Book category preset)
+    '📚 + Book category' => ['📚 + Kategorie Buch', '📚 + Catégorie Livre'],
+    'Books' => ['Bücher', 'Livres'],
+    'Its default category is “Book”{fields}' => ['Ihre Standardkategorie ist „Book“{fields}', 'Sa catégorie par défaut est « Book »{fields}'],
+    'new, with the fields {list}' => ['neu, mit den Feldern {list}', 'nouvelle, avec les champs {list}'],
+    '🔎 Look up' => ['🔎 Nachschlagen', '🔎 Rechercher'],
+    'Enter the ISBN or barcode first' => ['Geben Sie zuerst die ISBN oder den Strichcode ein', 'Saisissez d\'abord l\'ISBN ou le code-barres'],
+    'Looking up' => ['Wird nachgeschlagen', 'Recherche en cours'],
+    'The lookup failed: try again' => ['Das Nachschlagen ist fehlgeschlagen: versuchen Sie es noch einmal', 'La recherche a échoué : réessayez'],
+    'Nothing to fill in: the fields are filled already' => ['Nichts auszufüllen: die Felder sind schon ausgefüllt', 'Rien à remplir : les champs sont déjà remplis'],
+    '“{name}” is no valid ISBN or barcode: check the digits' => ['„{name}“ ist keine gültige ISBN und kein gültiger Strichcode: prüfen Sie die Ziffern', '« {name} » n\'est pas un ISBN ni un code-barres valide : vérifiez les chiffres'],
+    'Not found in {list}' => ['Nicht gefunden in {list}', 'Introuvable dans {list}'],
+    'Filled in from {source}' => ['Ausgefüllt aus {source}', 'Rempli depuis {source}'],
+    'Category “Book” is ready with the fields {list}. Scan a book’s barcode to add it' => [
+        'Die Kategorie „Buch“ ist bereit, mit den Feldern {list}. Scannen Sie den Strichcode eines Buchs, um es hinzuzufügen',
+        'La catégorie « Livre » est prête avec les champs {list}. Scannez le code-barres d\'un livre pour l\'ajouter'],
+    'Category “Book” already has all the book fields' => ['Die Kategorie „Buch“ hat schon alle Buchfelder', 'La catégorie « Livre » a déjà tous les champs de livre'],
+    'Creates the category “Book” with the fields ISBN, Author, Publisher, Year, Pages, Language, Series, Volume, Format, Read status, Rating and Summary' => [
+        'Legt die Kategorie „Book“ mit den Feldern ISBN, Author, Publisher, Year, Pages, Language, Series, Volume, Format, Read status, Rating und Summary an',
+        'Crée la catégorie « Book » avec les champs ISBN, Author, Publisher, Year, Pages, Language, Series, Volume, Format, Read status, Rating et Summary'],
+    'Open Library and Google Books are asked only for books (ISBN barcodes starting with 978 or 979), first; they give the title, authors, publisher, year, pages and cover' => [
+        'Open Library und Google Books werden nur für Bücher gefragt (ISBN-Strichcodes, die mit 978 oder 979 beginnen), und zwar zuerst; sie liefern Titel, Autoren, Verlag, Jahr, Seiten und Umschlag',
+        'Open Library et Google Books ne sont interrogés que pour les livres (codes-barres ISBN commençant par 978 ou 979), en premier ; ils donnent le titre, les auteurs, l\'éditeur, l\'année, les pages et la couverture'],
+
+    'Its location takes no items now (content in description): choose a new one' => [
+        'Sein Ort nimmt jetzt keine Artikel auf (Inhalt in der Beschreibung): wählen Sie einen neuen',
+        'Son emplacement ne prend plus d\'objets (contenu dans la description) : choisissez-en un nouveau'],
 ];

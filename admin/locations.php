@@ -136,6 +136,7 @@ if (is_post()) {
         $parent = (int)post_str('parent_id') ?: null;
         $desc = post_str('description');
         $order = post_str('sort_order');
+        $described = !empty($_POST['content_in_description']) ? 1 : 0;
 
         if ($name === '') {
             $errors[] = 'Name is required.';
@@ -151,6 +152,12 @@ if (is_post()) {
         }
         if ($id && !isset($all[$id])) {
             $errors[] = 'Location does not exist.';
+        }
+        if ($described && $desc === '') {
+            $errors[] = t('“Content in description” needs a description of the content.');
+        }
+        if ($described && $id && ($n = (int)q('SELECT COUNT(*) FROM items WHERE location_id = ?', [$id])->fetchColumn())) {
+            $errors[] = t('“Content in description” is only possible without items: {n} item(s) are still here (in all collections). Move them first.', ['n' => $n]);
         }
 
         // Photos: new uploads are checked here; labels, removals and the default are applied when saving
@@ -178,16 +185,16 @@ if (is_post()) {
                     ? (int)$all[$id]['sort_order']
                     : (int)q('SELECT COALESCE(MAX(sort_order), 0) + 10 FROM locations WHERE parent_id IS ?', [$parent])->fetchColumn();
             }
-            $data = [$name, $type, $parent, $desc !== '' ? $desc : null, (int)$order];
+            $data = [$name, $type, $parent, $desc !== '' ? $desc : null, (int)$order, $described];
             $auditBefore = $id ? audit_snapshot('location', $id) : [];
             $pdo = db();
             $pdo->beginTransaction();
             $newFiles = $deleteFiles = [];
             try {
                 if ($id) {
-                    q('UPDATE locations SET name = ?, type = ?, parent_id = ?, description = ?, sort_order = ? WHERE id = ?', [...$data, $id]);
+                    q('UPDATE locations SET name = ?, type = ?, parent_id = ?, description = ?, sort_order = ?, content_in_description = ? WHERE id = ?', [...$data, $id]);
                 } else {
-                    q('INSERT INTO locations (name, type, parent_id, description, sort_order) VALUES (?, ?, ?, ?, ?)', $data);
+                    q('INSERT INTO locations (name, type, parent_id, description, sort_order, content_in_description) VALUES (?, ?, ?, ?, ?, ?)', $data);
                     $id = (int)$pdo->lastInsertId();
                 }
                 [$newFiles, $deleteFiles] = location_images_save($id, array_map('intval', (array)($_POST['remove_images'] ?? [])),
@@ -203,7 +210,7 @@ if (is_post()) {
             flash("Location “{$name}” saved.");
             redirect(url('admin/locations'));
         }
-        $form = ['id' => $id, 'name' => $name, 'type' => $type, 'parent_id' => $parent, 'description' => $desc, 'sort_order' => $order];
+        $form = ['id' => $id, 'name' => $name, 'type' => $type, 'parent_id' => $parent, 'description' => $desc, 'sort_order' => $order, 'content_in_description' => $described];
     }
 }
 
@@ -217,12 +224,12 @@ if (!isset($form)) {
         if ($parent && isset($all[$parent])) {
             $defaultType = location_child_type($all[$parent]['type']);
         }
-        $form = ['id' => 0, 'name' => '', 'type' => $defaultType, 'parent_id' => $parent ?: null, 'description' => '', 'sort_order' => ''];
+        $form = ['id' => 0, 'name' => '', 'type' => $defaultType, 'parent_id' => $parent ?: null, 'description' => '', 'sort_order' => '', 'content_in_description' => 0];
     }
 }
 
 $children = locations_children();
-$direct = q('SELECT location_id, COUNT(*) FROM items WHERE location_id IS NOT NULL GROUP BY location_id')->fetchAll(PDO::FETCH_KEY_PAIR);
+$direct = location_item_counts(q('SELECT location_id, COUNT(*) FROM items WHERE location_id IS NOT NULL GROUP BY location_id')->fetchAll(PDO::FETCH_KEY_PAIR));
 
 function move_button(int $id, string $dir, bool $enabled): string
 {
@@ -245,7 +252,7 @@ function tree_rows(array $children, array $direct, int $parent = 0, int $depth =
                 . h(implode(', ', array_map(fn($r) => $r['user_id'] !== null ? $r['name'] : $r['email'], location_recipients_own()[$id]))) . '">✉ ' . count(location_recipients_own()[$id]) . '</a>' : '')
             . '</td>'
             . '<td>' . type_badge($loc['type']) . '</td>'
-            . '<td>' . (int)($direct[$id] ?? 0) . '</td>'
+            . '<td>' . (int)($direct[$id] ?? 0) . (!empty($loc['content_in_description']) ? ' <span class="muted small" title="' . h(t('Content in description')) . '">✎</span>' : '') . '</td>'
             . '<td class="row-actions">'
             . move_button($id, 'up', $i > 0) . move_button($id, 'down', $i < count($siblings) - 1) . ' '
             . '<a class="btn btn-sm" href="' . url('admin/locations', ['edit' => $id]) . '">Edit</a> '
@@ -263,7 +270,9 @@ layout_header('Manage locations', 'admin-locations');
 ?>
 <div class="page-head"><h1>Locations</h1></div>
 
-<div class="grid-side">
+<?php $editing = (bool)$form['id']; // while a location is being modified, the list is hidden and the form takes the page ?>
+<div class="<?= $editing ? 'edit-only' : 'grid-side' ?>">
+    <?php if (!$editing): ?>
     <div class="card table-wrap">
         <?php if (!$all): ?>
             <p class="muted">No locations yet. Create your first building or room with the form.</p>
@@ -315,6 +324,7 @@ layout_header('Manage locations', 'admin-locations');
             </script>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 
     <div>
         <div class="card">
@@ -348,6 +358,8 @@ layout_header('Manage locations', 'admin-locations');
                 <label>Description
                     <textarea name="description" rows="3"><?= h($form['description']) ?></textarea>
                 </label>
+                <label class="check"><input type="checkbox" name="content_in_description" value="1"<?= !empty($form['content_in_description']) ? ' checked' : '' ?>> Content in description</label>
+                <p class="muted small hint-under">The content of this location is written in the description: no items can be added here, and it counts as 1 item.</p>
                 <fieldset>
                     <legend>Photos</legend>
                     <?php if ($images = $form['id'] ? location_images((int)$form['id']) : []): $chosenDefault = (string)($_POST['default_image'] ?? ''); ?>

@@ -3,7 +3,8 @@ require __DIR__ . '/lib/bootstrap.php';
 
 $all = locations_all();
 $children = locations_children();
-$direct = q('SELECT location_id, COUNT(*) FROM items i WHERE location_id IS NOT NULL AND ' . collection_scope_sql() . ' GROUP BY location_id')->fetchAll(PDO::FETCH_KEY_PAIR);
+// a location with "content in description" counts as 1 item (lib/helpers.php location_item_counts())
+$direct = location_item_counts(q('SELECT location_id, COUNT(*) FROM items i WHERE location_id IS NOT NULL AND ' . collection_scope_sql() . ' GROUP BY location_id')->fetchAll(PDO::FETCH_KEY_PAIR));
 
 $totalCount = function (int $id) use ($direct): int {
     $n = 0;
@@ -125,6 +126,9 @@ if (is_post() && ($_POST['action'] ?? '') === 'scan_move') {
     if (!can_edit_collection(item_collection_id($it))) {
         $answer(false, '“' . $it['name'] . '” is in a collection you can only view.', $it);
     }
+    if (!location_takes_items($id)) {
+        $answer(false, location_no_items_message($id), $it);
+    }
     if ((int)$it['location_id'] === $id && $it['parent_id'] === null) {
         if ($it['missing_since'] !== null) { // scanned where it belongs: found again
             $before = item_snapshot((int)$it['id']);
@@ -192,27 +196,30 @@ $total = $totalCount($id);
 $thumbs = item_first_images(array_column($items, 'id'));
 $family = item_family_info($items); // "part of" / sub-item hints
 $photos = location_images($id);
+$described = !location_takes_items($id); // "content in description": no items here, the description says what is in it
 
 // the header's "+ New item" adds the item to this location, like "+ Add item here"
-$GLOBALS['new_item_query'] = ['location' => $id];
+if (!$described) {
+    $GLOBALS['new_item_query'] = ['location' => $id];
+}
 layout_header($loc['name'], 'locations', array_map(fn($pid) => $all[$pid]['name'], array_slice(location_path_ids($id), 0, -1)));
 ?>
 <div class="page-head">
     <div>
         <p class="crumbs"><a href="<?= ROOT ?>locations">Locations</a> › <?= location_path($id) ?></p>
         <h1><span class="loc-icon"><?= h(location_icon($loc)) ?></span> <?= h($loc['name']) ?></h1>
-        <?php if ($loc['description']): ?><p class="muted"><?= nl2br(h($loc['description'])) ?></p><?php endif; ?>
+        <?php if ($loc['description'] && !$described): ?><p class="muted"><?= nl2br(h($loc['description'])) ?></p><?php endif; ?>
     </div>
     <div class="actions">
         <?= fav_button('location', $id) ?>
         <?php if (is_admin()): ?><a class="btn" href="<?= h(url('admin/locations', ['edit' => $id])) ?>" data-shortcut="e">Edit location</a><?php endif; ?>
         <a class="btn" href="<?= h(url('labels', ['kind' => 'locations', 'id' => $id])) ?>">QR label</a>
         <a class="btn" href="<?= h(url('sheet', ['id' => $id])) ?>" title="Printable list of what is in here, with the QR code">🖨 Contents sheet</a>
-        <?php if (can_edit_anything()): ?>
+        <?php if (can_edit_anything() && !$described): ?>
             <button type="button" class="btn" data-scan-move="<?= h(url('locations', ['id' => $id])) ?>" data-csrf="<?= h(csrf_token()) ?>"
                     data-jsqr="<?= h(ROOT) ?>assets/vendor/jsQR.min.js" data-title="Scan items to move into <?= h($loc['name']) ?>">📷 Scan items to move here</button>
         <?php endif; ?>
-        <?php if (new_item_collection()[0]): ?><a class="btn btn-primary" href="<?= h(url('item_edit', ['location' => $id])) ?>">+ Add item here</a><?php endif; ?>
+        <?php if (new_item_collection()[0] && !$described): ?><a class="btn btn-primary" href="<?= h(url('item_edit', ['location' => $id])) ?>">+ Add item here</a><?php endif; ?>
     </div>
 </div>
 
@@ -230,7 +237,7 @@ layout_header($loc['name'], 'locations', array_map(fn($pid) => $all[$pid]['name'
         <h2>Summary</h2>
         <dl class="props">
             <dt>Items directly here</dt>
-            <dd><?= count($items) ?></dd>
+            <dd><?= $described ? '1 <span class="muted small">(' . h(t('content in description')) . ')</span>' : count($items) ?></dd>
             <dt>Items incl. sub-locations</dt>
             <dd><?= $total ?> <?php if ($total): ?>· <a href="<?= h(url('items', [], ['location' => $id])) ?>">view all</a><?php endif; ?></dd>
             <?php $charge = location_charge($id); ?>
@@ -345,8 +352,11 @@ if ($planType && ($plan || is_admin())):
 <?= photo_gallery($photos) ?>
 
 <div class="card table-wrap">
-    <h2>Items in <?= h($loc['name']) ?></h2>
-    <?php if (!$items): ?>
+    <h2><?= $described ? 'Content of' : 'Items in' ?> <?= h($loc['name']) ?></h2>
+    <?php if ($described): ?>
+        <p><?= $loc['description'] !== null && $loc['description'] !== '' ? nl2br(h($loc['description'])) : '<span class="muted">—</span>' ?></p>
+        <p class="muted small">The content of this location is in its description: no items can be added here.</p>
+    <?php elseif (!$items): ?>
         <p class="muted">No items stored directly in this location.</p>
     <?php else: ?>
         <table class="table">

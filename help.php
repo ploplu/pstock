@@ -7,7 +7,7 @@ require __DIR__ . '/lib/markdown.php';
 const HELP_DIR = APP_DIR . '/docs';
 // Order of the pages in the side menu (other .md files follow alphabetically)
 const HELP_ORDER = ['index', 'getting-started', 'items', 'bulk-edit', 'collections', 'locations', 'labels', 'scanner',
-    'network', 'shopping', 'export', 'date-alerts', 'install-app', 'admin'];
+    'network', 'books', 'shopping', 'export', 'date-alerts', 'install-app', 'admin'];
 
 $page = (string)($_GET['id'] ?? 'index');
 if (!preg_match('/^[a-z0-9-]{1,40}$/', $page) || !is_file(HELP_DIR . "/$page.md") || ($page === 'shopping' && !shopping_enabled())) {

@@ -12,6 +12,7 @@ and can be found again by search, QR labels or the phone scanner.
 - [Locations](locations) — the place tree and location pages
 - [QR labels](labels) — design and print labels for locations and items
 - [Scanner](scanner) — open labels and look up product barcodes with the phone camera
+- [Books](books) — a library: scan the ISBN, title, authors and cover are filled in
 - [Shopping list](shopping) — one list per collection, restocks items when ticked off
 - [Network](network) — IP addresses per network, free addresses
 - [Export](export) — PDF, Excel, CSV and XML

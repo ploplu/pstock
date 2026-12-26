@@ -1096,6 +1096,22 @@ function migrate(PDO $pdo): void
                 }
             }
         },
+
+        // "Content in description" (Admin → Locations): the location's content is written in its description, it takes no
+        // items and counts as one item. The pages refuse such a location with a message; the triggers are the safety net.
+        // (A migration that rebuilds the items table must create these triggers again.)
+        48 => <<<SQL
+            ALTER TABLE locations ADD COLUMN content_in_description INTEGER NOT NULL DEFAULT 0;
+
+            CREATE TRIGGER items_location_takes_items_insert BEFORE INSERT ON items
+                WHEN NEW.location_id IS NOT NULL AND (SELECT content_in_description FROM locations WHERE id = NEW.location_id) = 1
+                BEGIN SELECT RAISE(ABORT, 'This location takes no items: its content is in the description.'); END;
+
+            CREATE TRIGGER items_location_takes_items_update BEFORE UPDATE OF location_id ON items
+                WHEN NEW.location_id IS NOT NULL AND NEW.location_id IS NOT OLD.location_id
+                     AND (SELECT content_in_description FROM locations WHERE id = NEW.location_id) = 1
+                BEGIN SELECT RAISE(ABORT, 'This location takes no items: its content is in the description.'); END;
+            SQL,
     ];
 
     $current = (int)$pdo->query('PRAGMA user_version')->fetchColumn();

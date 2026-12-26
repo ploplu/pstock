@@ -15,11 +15,15 @@ if (preg_match('/^SL:LOC:(\d+)$/i', $raw, $m)) {
 if (preg_match('/^SL:ITE:([A-Za-z0-9_-]{1,32})$/i', $raw, $m)) {
     redirect(url('item', ['c' => $m[1]]));
 }
+// a typed ISBN-10 becomes the book's ISBN-13, unless an item has exactly this ID
+if (isbn10_to_13(preg_replace('/[\s-]/', '', $raw)) !== null && ($byCode = item_by_code($raw))) {
+    redirect(url('item', ['id' => (int)$byCode['id']]));
+}
 $ean = ean_normalize($raw);
 // ?location=<id> (scanned from a location page): "Create item" puts the new item there
 $loc = (int)($_GET['location'] ?? 0);
-if (!isset(locations_all()[$loc])) {
-    $loc = 0;
+if (!isset(locations_all()[$loc]) || !location_takes_items($loc)) {
+    $loc = 0; // a location with "content in description" takes no items: like scanning without a location
 }
 $locQuery = ['location' => $loc ?: null];
 if ($ean === null) {

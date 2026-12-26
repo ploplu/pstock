@@ -49,7 +49,7 @@ $add('invalid-dates', 'Invalid dates', 'Values of date fields that are not real 
                          'note' => $a['field_name'] . ': “' . $a['value'] . '”'], array_slice($invalid, 0, HEALTH_SHOW)));
 
 // locations with no item in them or below (any collection)
-$direct = q("SELECT location_id, COUNT(*) FROM items i WHERE $live AND location_id IS NOT NULL GROUP BY location_id")->fetchAll(PDO::FETCH_KEY_PAIR);
+$direct = location_item_counts(q("SELECT location_id, COUNT(*) FROM items i WHERE $live AND location_id IS NOT NULL GROUP BY location_id")->fetchAll(PDO::FETCH_KEY_PAIR)); // "content in description" = 1 item
 $emptyLocs = [];
 $hasChildren = array_flip(array_filter(array_map(fn($l) => $l['parent_id'], locations_all())));
 foreach (locations_all() as $lid => $l) {

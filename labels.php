@@ -139,6 +139,7 @@ if ($kind === 'locations' && ($_GET['export'] ?? '') === 'xlsx') {
     foreach (q('SELECT location_id, COUNT(*) FROM items i WHERE ' . collection_scope_sql() . ' AND location_id IS NOT NULL GROUP BY location_id')->fetchAll(PDO::FETCH_NUM) as [$lid, $n]) {
         $counts[(int)$lid] = (int)$n;
     }
+    $counts = location_item_counts($counts); // "content in description" = 1 item
     $rows = [];
     foreach ($ids as $lid) {
         if (!isset($all[$lid])) {

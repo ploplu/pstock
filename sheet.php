@@ -11,20 +11,22 @@ $loc = $all[$id] ?? null;
 if (!$loc) {
     not_found('This location does not exist.');
 }
-// The options are remembered per location (setting sheet_options_<id>: {"cols": [column keys], "sub", "inactive"};
+// The options are remembered per location (setting sheet_options_<id>: {"cols": [column keys], "sub", "inactive", "photos"};
 // none = the defaults). Opened without options (the Contents sheet button), the remembered ones apply; the options
 // form always sends "sub" and "cols", and whatever it sends is remembered.
-$defaultOptions = ['cols' => ['code', 'qty', 'category'], 'sub' => true, 'inactive' => false];
+$defaultOptions = ['cols' => ['code', 'qty', 'category'], 'sub' => true, 'inactive' => false, 'photos' => false];
 $raw = json_decode((string)(setting_get('sheet_options_' . $id) ?? setting_get('sheet_cols_' . $id) ?? ''), true);
 $raw = is_array($raw) && array_is_list($raw) ? ['cols' => $raw] : (is_array($raw) ? $raw : []); // sheet_cols_<id>: only the columns
 $saved = [
     'cols'     => is_array($raw['cols'] ?? null) ? array_values(array_filter($raw['cols'], 'is_string')) : $defaultOptions['cols'],
     'sub'      => (bool)($raw['sub'] ?? $defaultOptions['sub']),
     'inactive' => (bool)($raw['inactive'] ?? $defaultOptions['inactive']),
+    'photos'   => (bool)($raw['photos'] ?? $defaultOptions['photos']),
 ];
-$submitted = isset($_GET['cols']) || isset($_GET['sub']) || isset($_GET['inactive']);
+$submitted = isset($_GET['cols']) || isset($_GET['sub']) || isset($_GET['inactive']) || isset($_GET['photos']);
 $sub = $submitted ? ($_GET['sub'] ?? '1') === '1' : $saved['sub'];                // include sub-locations
 $inactive = $submitted ? ($_GET['inactive'] ?? '0') === '1' : $saved['inactive']; // include inactive items
+$photos = $submitted ? ($_GET['photos'] ?? '0') === '1' : $saved['photos'];         // the location's photos (and those of the sub-locations listed)
 
 $locIds = $sub ? location_descendants($id) : [$id];
 $items = q('SELECT i.*, t.name AS category_name FROM items i LEFT JOIN item_categories t ON t.id = i.category_id
@@ -45,7 +47,7 @@ $fieldCols = custom_field_columns(array_filter(custom_fields_all(), function ($f
 $allCols = array_merge(['code', 'qty', 'category', 'brand'], array_keys($fieldCols));
 $cols = array_values(array_intersect($allCols, isset($_GET['cols']) ? (array)$_GET['cols'] : $saved['cols']));
 if ($submitted) {
-    $new = ['cols' => array_values(array_unique(array_merge($cols, array_diff($saved['cols'], $allCols)))), 'sub' => $sub, 'inactive' => $inactive];
+    $new = ['cols' => array_values(array_unique(array_merge($cols, array_diff($saved['cols'], $allCols)))), 'sub' => $sub, 'inactive' => $inactive, 'photos' => $photos];
     if ($new !== $saved || setting_get('sheet_cols_' . $id) !== null) {
         setting_set('sheet_options_' . $id, $new === $defaultOptions ? null : json_encode($new));
         setting_set('sheet_cols_' . $id, null); // the earlier setting (only the columns)
@@ -80,7 +82,10 @@ foreach ($items as $it) {
 }
 $order = $locIds;
 usort($order, fn($a, $b) => $a === $id ? -1 : ($b === $id ? 1 : strnatcasecmp(location_path_text($a), location_path_text($b))));
-$order = array_values(array_filter($order, fn($lid) => !empty($byLoc[$lid])));
+// a location with "content in description" has no items: its description is printed as its content (and counts as 1 item)
+$described = array_values(array_filter($locIds, fn($lid) => !location_takes_items((int)$lid)));
+$order = array_values(array_filter($order, fn($lid) => !empty($byLoc[$lid]) || in_array($lid, $described, true)));
+$itemCount = count($items) + count($described);
 
 $heads = ['code' => 'ID', 'qty' => 'Qty', 'category' => 'Category', 'brand' => 'Brand'];
 $fieldHeads = array_map(fn($c) => $c['name'], $fieldCols);
@@ -112,6 +117,7 @@ layout_header('Contents sheet: ' . $loc['name'], 'locations', array_map(fn($pid)
         <input type="hidden" name="sub" value="0"><?php // unticked = 0; a ticked box below overrides it ?>
         <label class="check"><input type="checkbox" name="sub" value="1"<?= $sub ? ' checked' : '' ?> onchange="this.form.submit()"> Sub-locations</label>
         <label class="check"><input type="checkbox" name="inactive" value="1"<?= $inactive ? ' checked' : '' ?> onchange="this.form.submit()"> Inactive items</label>
+        <label class="check"><input type="checkbox" name="photos" value="1"<?= $photos ? ' checked' : '' ?> onchange="this.form.submit()"> Photos</label>
         <span class="muted small">Columns:</span>
         <?php foreach ($heads as $k => $label): ?>
             <label class="check"><input type="checkbox" name="cols[]" value="<?= $k ?>"<?= in_array($k, $cols, true) ? ' checked' : '' ?> onchange="this.form.submit()"> <?= h($label) ?></label>
@@ -140,6 +146,12 @@ $countTree = function (array $list) use (&$countTree, $kids): int {
 };
 $parentPath = location_path_text($loc['parent_id'] !== null ? (int)$loc['parent_id'] : null);
 $code = label_qr_mode('locations') === 'code' ? location_qr_code($id) : 'L' . $id;
+/** Photos of a location for the sheet (default photo first), at most $max (null = all). */
+$photoStrip = function (int $lid, ?int $max, string $class) use ($photos, $all): string {
+    $imgs = $photos ? array_slice(location_images($lid), 0, $max) : [];
+    return $imgs ? '<div class="item-sheet-photos ' . $class . '">' . implode('', array_map(fn($im) => '<img src="' . image_url($im) . '" alt="'
+        . h((string)($im['label'] ?: $all[$lid]['name'])) . '">', $imgs)) . '</div>' : '';
+};
 ?>
 <article class="sheet">
     <header class="sheet-head">
@@ -148,20 +160,21 @@ $code = label_qr_mode('locations') === 'code' ? location_qr_code($id) : 'L' . $i
             <?php if ($parentPath !== ''): ?><p class="sheet-path"><?= h($parentPath) ?></p><?php endif; ?>
             <h1><?= h($loc['name']) ?></h1>
             <p class="sheet-meta">
-                <span class="sheet-chip"><strong><?= count($items) ?></strong> item<?= count($items) === 1 ? '' : 's' ?></span>
+                <span class="sheet-chip"><strong><?= $itemCount ?></strong> item<?= $itemCount === 1 ? '' : 's' ?></span>
                 <?php if (count($order) > 1): ?><span class="sheet-chip"><strong><?= count($order) ?></strong> places</span><?php endif; ?>
                 <span class="sheet-chip"><?= h(location_type_name($loc['type'])) ?></span>
                 <?php if ($ac = active_collection()): ?><span class="sheet-chip"><?= h($ac['name']) ?></span><?php endif; ?>
             </p>
-            <?php if ((string)$loc['description'] !== ''): ?><p class="sheet-desc"><?= nl2br(h($loc['description'])) ?></p><?php endif; ?>
+            <?php if ((string)$loc['description'] !== '' && !in_array($id, $described, true)): ?><p class="sheet-desc"><?= nl2br(h($loc['description'])) ?></p><?php endif; ?>
         </div>
         <figure class="sheet-qr">
             <?= qr_tag(location_qr($id), 'qr sheet-qr-code') ?>
             <figcaption>Scan to open<br><code><?= h($code) ?></code></figcaption>
         </figure>
     </header>
+    <?= $photoStrip($id, null, 'sheet-photos') ?>
 
-    <?php if (!$items): ?>
+    <?php if (!$order): ?>
         <p class="sheet-empty">Nothing here<?= $sub ? '' : ' (sub-locations not included)' ?>.</p>
     <?php endif; ?>
     <?php foreach ($order as $lid): ?>
@@ -171,13 +184,18 @@ $code = label_qr_mode('locations') === 'code' ? location_qr_code($id) : 'L' . $i
                     <span class="sheet-group-icon" aria-hidden="true"><?= h(location_icon($all[$lid])) ?></span>
                     <span class="sheet-group-name"><?= $lid === $id ? h($loc['name']) . ' <span class="sheet-group-note">directly here</span>'
                         : h(substr(location_path_text($lid), strlen(location_path_text($id)) + strlen(' › '))) ?></span>
-                    <span class="sheet-count"><?= $countTree($byLoc[$lid]) ?></span>
+                    <span class="sheet-count"><?= $countTree($byLoc[$lid] ?? []) + (in_array($lid, $described, true) ? 1 : 0) ?></span>
                 </h2>
             <?php endif; ?>
+            <?= $lid !== $id ? $photoStrip($lid, 3, 'sheet-photos-sub') : '' ?>
+            <?php if (in_array($lid, $described, true)): ?>
+                <div class="sheet-content-desc"><?= (string)$all[$lid]['description'] !== '' ? nl2br(h($all[$lid]['description'])) : '—' ?></div>
+            <?php else: ?>
             <table class="sheet-table">
                 <thead><tr><th class="sheet-check"><span class="sr-only">Checked</span></th><th>Item</th><?php foreach ($cols as $c): ?><th class="sheet-col-<?= isset($fieldCols[$c]) ? 'field' : $c ?>"><?= h($heads[$c] ?? $fieldHeads[$c]) ?></th><?php endforeach; ?></tr></thead>
                 <tbody><?= $rows($byLoc[$lid], 0) ?></tbody>
             </table>
+            <?php endif; ?>
         </section>
     <?php endforeach; ?>
 

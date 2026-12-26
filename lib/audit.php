@@ -162,6 +162,7 @@ function audit_snapshot(string $entity, $id): array
             return $r ? ['Name' => $r['name'], 'Type' => location_type_name($r['type']),
                          'Inside' => $r['parent_id'] ? location_path_text_db((int)$r['parent_id']) : '(top level)',
                          'Description' => (string)$r['description'],
+                         'Content in description' => !empty($r['content_in_description']) ? 'Yes' : 'No',
                          'Photos' => ($photos = location_images((int)$id)) ? count($photos) . ' (' . implode(', ', array_map(fn($p) => ($p['is_default'] ? '★ ' : '') . ((string)$p['label'] !== '' ? $p['label'] : '#' . $p['id']), $photos)) . ')' : ''] : [];
         case 'location_type':
             $r = q('SELECT * FROM location_types WHERE key = ?', [$id])->fetch();

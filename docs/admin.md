@@ -51,7 +51,7 @@ have **multiple values** (“+ Add” in the item form). A field applies to
 - **Date alerts** — the current problems, who gets mailed, *Check now & send mails*, and how to schedule the daily check.
 
 ## Barcode lookup
-**Admin → Site → Barcode lookup** switches the public product databases on or off (Open Food Facts, Open Beauty Facts, Open Pet Food Facts, Open Products Facts, UPCitemdb).
+**Admin → Site → Barcode lookup** switches the public product databases on or off (Open Library and Google Books for books, Open Food Facts, Open Beauty Facts, Open Pet Food Facts, Open Products Facts, UPCitemdb). The book sites are asked only for ISBN barcodes (978… / 979…), first. See [Books](books).
 
 ## Import
 The **Import** group of the admin bar brings data in from files: **CSV import** (items and locations), **Photo import**

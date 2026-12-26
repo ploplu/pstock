@@ -290,6 +290,9 @@ function import_items(array $headers, array $rows, array $opt): array
         }
         if (($x = $v('location')) !== null && $x !== '') {
             [$lid, $made, $err] = import_location($x, !empty($opt['create_locations']));
+            if (!$err && $lid !== null && !location_takes_items($lid)) {
+                $err = location_no_items_message($lid);
+            }
             $err ? $errs[] = $err : $set['location_id'] = $lid;
             $res['locations'] += $made;
         }

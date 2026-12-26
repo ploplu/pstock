@@ -214,6 +214,7 @@ form.inline { display: inline; }
 .sheet-col-category, .sheet-col-brand, .sheet-col-field { color: var(--ink-2); font-size: 9pt; }
 .sheet-tag { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); border: 1px solid var(--rule); border-radius: 99px; padding: 0 1.6mm; margin-left: 1mm; }
 .sheet-inactive td { color: var(--ink-3); }
+.sheet-content-desc { padding: 1.5mm 2mm 1.5mm 3mm; border-left: 1.2mm solid var(--tint); font-size: 10pt; line-height: 1.45; break-inside: avoid; } /* "content in description" */
 .sheet-empty { color: var(--ink-2); padding: 6mm 0; text-align: center; }
 .sheet-foot { display: flex; justify-content: space-between; gap: 4mm; margin-top: 6mm; padding-top: 2mm; border-top: 1px solid var(--rule); font-size: 7.5pt; color: var(--ink-3); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -451,6 +452,7 @@ select:disabled { opacity: .7; cursor: not-allowed; }
 .type-icon-row.on { border-color: var(--primary); }
 .type-icon-row input { width: 3.2rem; text-align: center; padding: .3rem; }
 .grid-side > div > .card:last-child { margin-bottom: 0; }
+.edit-only { max-width: 760px; }
 
 /* Item photos */
 .item-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); display: block; flex: none; }
@@ -814,6 +816,15 @@ kbd { display: inline-block; min-width: 1.6em; padding: .05rem .4rem; border: 1p
 /* Item sheet (item_sheet.php), printed like the contents sheet */
 .item-sheet-photos { display: flex; gap: 3mm; margin-bottom: 5mm; }
 .item-sheet-photos img { flex: 1 1 0; min-width: 0; max-height: 55mm; object-fit: cover; border-radius: 2mm; border: 1px solid var(--rule); }
+/* "🔎 Look up" under an ISBN / EAN field in the item form */
+.isbn-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-top: .3rem; }
+
+/* contents sheet (sheet.php, option Photos): the location's photos under the header, smaller ones per sub-location */
+.sheet-photos { flex-wrap: wrap; break-inside: auto !important; } /* all photos of the location: as many rows as needed */
+.sheet-photos img { flex: 0 1 auto; width: auto; max-width: 100%; height: 45mm; max-height: none; break-inside: avoid; }
+.sheet-photos-sub { margin: 0 0 2mm; }
+.sheet-photos-sub img { flex: 0 1 45mm; max-height: 30mm; }
+.item-sheet-photos { break-inside: avoid; }
 .item-sheet-kv th { width: 38%; text-transform: none; letter-spacing: 0; font-size: 9pt; color: var(--ink-2); font-weight: 500; vertical-align: top; padding: 1.5mm 2mm; }
 .item-sheet-kv td { overflow-wrap: anywhere; }
 

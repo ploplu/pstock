@@ -113,6 +113,9 @@ function trash_restore(array $row): array
         if ($it['location_id'] !== null && !$exists('locations', $it['location_id'])) {
             $it['location_id'] = null;
             $notes[] = 'Its location no longer exists: choose a new one.';
+        } elseif ($it['location_id'] !== null && !location_takes_items((int)$it['location_id'])) {
+            $it['location_id'] = null;
+            $notes[] = 'Its location takes no items now (content in description): choose a new one.';
         }
         if ($it['category_id'] !== null && !$exists('item_categories', $it['category_id'])) {
             $it['category_id'] = null;

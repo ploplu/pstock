@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/ean.php'; // barcode / ISBN fields and lookup
 
 $id = (int)($_GET['id'] ?? 0);
 $locations = locations_all();
@@ -123,8 +124,9 @@ if (!$sourceId && !is_post() && isset($_GET['ean'])) {
         }
         if ($product = ean_lookup($ean, true)) {
             $item['name'] = $product['name'];
-            if ($product['brand'] !== '' && trim((string)$item['brand']) === '') {
-                $item['brand'] = $product['brand'];
+            $brand = ean_item_brand($product, custom_fields_for_item($item['category_id'] !== null ? (int)$item['category_id'] : null, item_collection_id($item)));
+            if ($brand !== '' && trim((string)$item['brand']) === '') {
+                $item['brand'] = $brand;
             }
             // custom fields named like Brand, Package quantity or Description
             $values = ean_custom_field_values($product, custom_fields_all()) + $values;
@@ -134,10 +136,13 @@ if (!$sourceId && !is_post() && isset($_GET['ean'])) {
 
 // The product photo of a scanned barcode is offered as the item's first photo; the server downloads it on save
 // (from the cached lookup, never from a URL sent by the browser; usually prefetched already by the barcode page)
+// "🔎 Look up" in the form (ISBN / EAN field, see the script below) sends the looked-up code as ean_code, so the
+// photo of a new item is offered again after a form error and downloaded on save
 $eanPhoto = null;
-if (!$id && !$sourceId && isset($_GET['ean'])) {
+$eanFrom = !$id && !$sourceId && isset($_GET['ean']) ? (string)$_GET['ean'] : (!$id && is_post() ? trim((string)($_POST['ean_code'] ?? '')) : '');
+if ($eanFrom !== '') {
     require_once __DIR__ . '/lib/ean.php';
-    $eanCode = ean_normalize((string)$_GET['ean']);
+    $eanCode = ean_normalize($eanFrom);
     $eanProduct = $eanCode !== null ? ean_lookup($eanCode, true) : null;
     if ($eanProduct && ean_photo_url($eanProduct) !== '') {
         $eanPhoto = ['ean' => $eanCode, 'url' => ean_photo_url($eanProduct), 'preview' => $eanProduct['image'] ?: ean_photo_url($eanProduct),
@@ -150,6 +155,38 @@ $kind = item_kind($item);
 $shown = fn(string $k): bool => !item_field_hidden($k, $kind);
 
 $errors = [];
+
+// "🔎 Look up" next to an ISBN / EAN field (script below): the product or book from the public databases (lib/ean.php),
+// answered as JSON — the name, the brand and the custom field values; the script fills in only empty fields
+if (is_post() && ($_POST['action'] ?? '') === 'isbn_lookup') {
+    require_once __DIR__ . '/lib/ean.php';
+    header('Content-Type: application/json; charset=utf-8');
+    $answer = function (array $data): never {
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    };
+    $typed = trim((string)($_POST['code'] ?? ''));
+    $code = ean_normalize($typed);
+    if ($code === null) {
+        $answer(['ok' => false, 'message' => t('“{name}” is no valid ISBN or barcode: check the digits.', ['name' => mb_substr($typed, 0, 40)])]);
+    }
+    session_write_close(); // the lookup can take a few seconds: other pages don't wait for it
+    $product = ean_lookup($code);
+    if (!$product) {
+        $answer(['ok' => false, 'ean' => $code, 'message' => t('Not found in {list}.', ['list' => implode(', ', ean_sources_enabled()) ?: '—'])]);
+    }
+    $category = (int)($_POST['category_id'] ?? 0) ?: null;
+    $fieldsById = array_column(custom_fields_all(), null, 'id');
+    $fill = [];
+    foreach (ean_custom_field_values($product, $fieldsById) as $fid => $v) {
+        $fill[$fid] = field_is_list($fieldsById[$fid]) ? field_entries($fieldsById[$fid], $v) : $v; // a list field: its entries
+    }
+    $photo = ean_photo_url($product);
+    $answer(['ok' => true, 'ean' => $code, 'name' => $product['name'],
+        'brand' => ean_item_brand($product, custom_fields_for_item($category, item_collection_id($item))),
+        'fields' => $fill, 'photo' => $photo !== '' ? ['preview' => $product['image'] ?: $photo, 'source' => $product['source']] : null,
+        'message' => t('Filled in from {source}.', ['source' => $product['source']])]);
+}
 
 if (is_post()) {
     $auditBefore = $id ? item_snapshot($id) : []; // for the audit log
@@ -290,6 +327,8 @@ if (is_post()) {
     }
     if ($parentCode === '' && (!$item['location_id'] || !isset($locations[$item['location_id']]))) {
         $errors[] = 'Please choose a location.';
+    } elseif ($parentCode === '' && !location_takes_items((int)$item['location_id'])) {
+        $errors[] = location_no_items_message((int)$item['location_id']);
     }
     if ($item['category_id'] !== null && !in_array($item['category_id'], $categoryIds, true)) {
         $errors[] = 'Invalid item category.';
@@ -533,7 +572,7 @@ layout_header($id ? 'Edit' : 'New item', 'items', $id ? [$item['name']] : []);
         'category'       => '<label>Category' . $star('category') . ' <select name="category_id" id="category_id"' . $req('category') . '>' . $categoryOptions . '</select></label>',
         'type'           => '<label>Type' . $star('type') . ' <input type="text" name="type" list="item-type-list" autocomplete="off" value="' . h($item['type'] ?? '') . '"' . $req('type') . '>' . item_type_datalist() . '</label>',
         'location'       => '<label>Location * <select name="location_id" id="location_id" required' . ($parentCode !== '' ? ' disabled' : '') . '><option value="">— choose —</option>'
-            . location_options($item['location_id'] ? (int)$item['location_id'] : null) . '</select>'
+            . location_options($item['location_id'] ? (int)$item['location_id'] : null, forItems: true) . '</select>'
             . '<button type="button" class="btn btn-sm scan-pick-btn" id="location-scan" data-scan-location="location_id"'
             . ' data-jsqr="' . h(ROOT) . 'assets/vendor/jsQR.min.js"' . ($parentCode !== '' ? ' hidden' : '') . '>📷 Scan location</button>'
             . '<span class="muted small scan-pick-note" id="location-scan-note" hidden></span>'
@@ -590,16 +629,16 @@ layout_header($id ? 'Edit' : 'New item', 'items', $id ? [$item['name']] : []);
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
-        <?php if ($eanPhoto): ?>
-            <div class="image-edit-grid">
-                <div class="image-edit ean-photo">
-                    <img src="<?= h($eanPhoto['preview']) ?>" alt="Product photo" class="item-thumb item-thumb-lg" referrerpolicy="no-referrer">
-                    <label class="check"><input type="checkbox" name="ean_photo" value="1"<?= !is_post() || !empty($_POST['ean_photo']) ? ' checked' : '' ?>> Use the product photo</label>
-                    <label class="check"><input type="radio" name="default_image" value="ean"<?= (string)($_POST['default_image'] ?? 'ean') === 'ean' ? ' checked' : '' ?>> Default photo</label>
-                    <span class="muted small">from <?= h($eanPhoto['source']) ?></span>
-                </div>
+        <?php // the product photo of a scanned barcode, or of "🔎 Look up" (the script below fills in and shows this block) ?>
+        <div class="image-edit-grid" id="ean-photo"<?= $eanPhoto ? '' : ' hidden' ?>>
+            <div class="image-edit ean-photo">
+                <img src="<?= h($eanPhoto['preview'] ?? '') ?>" alt="Product photo" class="item-thumb item-thumb-lg" referrerpolicy="no-referrer">
+                <label class="check"><input type="checkbox" name="ean_photo" value="1"<?= !is_post() || !empty($_POST['ean_photo']) ? ' checked' : '' ?><?= $eanPhoto ? '' : ' disabled' ?>> Use the product photo</label>
+                <label class="check"><input type="radio" name="default_image" value="ean"<?= (string)($_POST['default_image'] ?? ($images ? '' : 'ean')) === 'ean' ? ' checked' : '' ?><?= $eanPhoto ? '' : ' disabled' ?>> Default photo</label>
+                <span class="muted small">from <span class="ean-photo-source"><?= h($eanPhoto['source'] ?? '') ?></span></span>
+                <input type="hidden" name="ean_code" value="<?= h($eanPhoto['ean'] ?? '') ?>"<?= $eanPhoto ? '' : ' disabled' ?>>
             </div>
-        <?php endif; ?>
+        </div>
         <?= library_picker($item['category_id'] !== null ? (int)$item['category_id'] : null) ?>
         <label class="file-drop">
             <input type="file" name="images[]" id="images" accept="image/*" multiple>
@@ -622,6 +661,10 @@ layout_header($id ? 'Edit' : 'New item', 'items', $id ? [$item['name']] : []);
                             <?php if ($f['item_category_id'] !== null): ?><span class="tag tag-sm"><?= h($f['category_name']) ?></span><?php endif; ?>
                         </label>
                         <?= field_input($f, isset($values[$f['id']]) ? (string)$values[$f['id']] : null) ?>
+                        <?php if (ean_field_name_matches((string)$f['name'])): // ISBN / EAN field: fill in the item from the public databases ?>
+                            <div class="isbn-lookup"><button type="button" class="btn btn-sm" data-lookup="cf_<?= (int)$f['id'] ?>">🔎 Look up</button>
+                                <span class="muted small" aria-live="polite"></span></div>
+                        <?php endif; ?>
                         <?php if (($f['comment'] ?? '') !== ''): ?><div class="muted small field-comment"><?= nl2br(h($f['comment'])) ?></div><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
@@ -669,6 +712,66 @@ layout_header($id ? 'Edit' : 'New item', 'items', $id ? [$item['name']] : []);
         }
         if (sel) sel.addEventListener('change', sync);
         sync();
+    })();
+
+    // "🔎 Look up" next to an ISBN / EAN field: the book or product from the public databases fills in the fields that
+    // are still empty (name, brand, custom fields like Author, Publisher, Year); a new item is offered the cover / photo.
+    (function () {
+        const T = <?= json_encode(['enter' => t('Enter the ISBN or barcode first.'), 'busy' => t('Looking up…'), 'failed' => t('The lookup failed: try again.'),
+                                   'nothing' => t('Nothing to fill in: the fields are filled already.')], JSON_UNESCAPED_UNICODE) ?>;
+        document.querySelectorAll('[data-lookup]').forEach(btn => btn.addEventListener('click', async () => {
+            const input = document.getElementById(btn.dataset.lookup), form = btn.closest('form'), status = btn.nextElementSibling;
+            const code = input ? input.value.trim() : '';
+            if (!code) { status.textContent = T.enter; if (input) input.focus(); return; }
+            btn.disabled = true;
+            status.textContent = T.busy;
+            const body = new FormData();
+            body.append('_csrf', form.querySelector('[name="_csrf"]').value);
+            body.append('action', 'isbn_lookup');
+            body.append('code', code);
+            const cat = document.getElementById('category_id');
+            if (cat) body.append('category_id', cat.value);
+            try {
+                const d = await (await fetch(location.href, {method: 'POST', body, credentials: 'same-origin'})).json();
+                status.textContent = d.message || '';
+                if (!d.ok) return;
+                input.value = d.ean; // as the databases know it (an ISBN-10 becomes the ISBN-13)
+                const fill = (el, v) => {
+                    if (!el || el.disabled || el.value.trim() !== '' || v === null || v === '') return 0;
+                    el.value = v;
+                    el.dispatchEvent(new Event('input', {bubbles: true}));
+                    return el.value === String(v) ? 1 : 0; // a dropdown without this option stays empty
+                };
+                let n = fill(form.querySelector('[name="name"]'), d.name) + fill(form.querySelector('[name="brand"]'), d.brand);
+                Object.entries(d.fields || {}).forEach(([fid, v]) => {
+                    const el = document.getElementById('cf_' + fid);
+                    if (!Array.isArray(v)) { n += fill(el, v); return; }
+                    // several values (e.g. the authors): only into an empty list, one row each
+                    const list = el && !el.disabled ? el.closest('.cf-list') : null;
+                    if (!list || [...list.querySelectorAll('.cf-list-row input')].some(i => i.value.trim() !== '')) return;
+                    v.forEach((val, i) => {
+                        if (i > 0 && list.querySelector('.cf-list-add')) list.querySelector('.cf-list-add').click();
+                        const row = list.querySelectorAll('.cf-list-row input')[i];
+                        if (row) row.value = val;
+                    });
+                    n++;
+                });
+                const box = document.getElementById('ean-photo');
+                if (box && d.photo && box.hidden) {
+                    box.querySelector('img').src = d.photo.preview;
+                    box.querySelector('.ean-photo-source').textContent = d.photo.source;
+                    box.querySelectorAll('input').forEach(i => i.disabled = false);
+                    box.querySelector('[name="ean_code"]').value = d.ean;
+                    box.hidden = false;
+                    n++;
+                }
+                if (!n) status.textContent = d.message + ' ' + T.nothing;
+            } catch (e) {
+                status.textContent = T.failed;
+            } finally {
+                btn.disabled = false;
+            }
+        }));
     })();
 
     // A sub-item has the location of its parent: the location select is only used for top-level items.

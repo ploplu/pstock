@@ -18,7 +18,9 @@ A location page shows:
 - **+ Add item here**;
 - **🖨 Contents sheet** — an A4 page to print and stick on the box or cupboard: the location's name, path and QR code,
   and a checklist of what is inside, grouped by sub-location (sub-items under their item). Choose whether sub-locations
-  and inactive items are included and which columns (ID, quantity, category, brand) are printed.
+  and inactive items are included and which columns (ID, quantity, category, brand) are printed. **Photos** adds the
+  location's photos (all of them, in rows) under the header, and smaller ones (up to 3) under each sub-location listed.
+  The options are remembered per location.
 
 **☆ Favourite** puts the location on your dashboard. **In charge** shows the person responsible for the location;
 administrators set it with **Change**. Sub-locations and the items in them inherit the person, unless they have their
@@ -55,7 +57,15 @@ sub-locations.
 
 In **Admin → Locations**, drag a location onto another one to move it: on the upper or lower edge of a row it goes
 before or after that location, in the middle of the row inside it (as its last sub-location). Items stay in the
-moved location. On a phone, use ↑ ↓ and *Edit → Inside* instead.
+moved location. On a phone, use ↑ ↓ and *Edit → Inside* instead. While you edit a location, the list is hidden.
+
+### Content in description
+Tick **Content in description** for a place whose content you'd rather write down than enter item by item (e.g. *a box
+of cables and adapters*). Its description is then the content: the location page shows it under **Content of …**, and
+the location counts as **1 item** in the trees, lists and counts. The contents sheet prints the description in place
+of the item list (also for such sub-locations). No items can be added there: it is greyed out in the
+item form, bulk editing and batch scan, and *+ Add item here* and *Scan items to move here* are gone. Sub-locations are
+still possible. The box can only be ticked with a description and while no items are in the location (in any collection).
 
 ## Moving items to another location
 Edit the item and change **Location**, or move many at once with [bulk editing](bulk-edit). Sub-items always follow

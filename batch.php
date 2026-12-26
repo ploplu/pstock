@@ -26,6 +26,9 @@ if (is_post()) {
     if (!isset(locations_all()[$loc])) {
         batch_answer(['ok' => false, 'message' => t('Scan or choose a location first.')]);
     }
+    if (!location_takes_items($loc)) {
+        batch_answer(['ok' => false, 'message' => location_no_items_message($loc)]);
+    }
     $ean = ean_normalize((string)($_POST['ean'] ?? ''));
     if ($ean === null) {
         batch_answer(['ok' => false, 'message' => t('“{name}” is not a product barcode (EAN/UPC).', ['name' => mb_substr((string)($_POST['ean'] ?? ''), 0, 40)])]);
@@ -87,10 +90,14 @@ if (is_post()) {
         // the barcode goes into the EAN field and the ID is generated; without an EAN field the barcode is the ID
         $eanField = ean_field_for($category, $newCid);
         $code = $eanField || item_by_code($ean) ? item_code_generate() : $ean;
+        $brand = trim((string)($_POST['brand'] ?? '')) ?: ($product['brand'] ?? '');
+        if ($product && $brand === ($product['brand'] ?? '') && ean_item_brand($product, custom_fields_for_item($category, $newCid)) === '') {
+            $brand = ''; // a book's authors go into its Author field, not into Brand
+        }
         $pdo = db();
         $pdo->beginTransaction();
         q('INSERT INTO items (code, name, brand, location_id, collection_id, category_id, quantity, insert_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$code, $name, trim((string)($_POST['brand'] ?? '')) ?: ($product['brand'] ?? null) ?: null, $loc, $newCid, $category, $qty, date('Y-m-d')]);
+            [$code, $name, $brand !== '' ? $brand : null, $loc, $newCid, $category, $qty, date('Y-m-d')]);
         $id = (int)$pdo->lastInsertId();
         // custom fields like the item form: from the product data (Brand, Package quantity, Description …), then the fields' defaults
         $vals = $product ? ean_custom_field_values($product, custom_fields_for_item($category, $newCid)) : [];
@@ -128,7 +135,7 @@ if (is_post()) {
 
 $loc = (int)($_GET['location'] ?? 0);
 $loc = isset(locations_all()[$loc]) ? $loc : 0;
-$ac = active_collection();
+$loc = isset(locations_all()[$loc]) && location_takes_items($loc) ? $loc : 0;
 layout_header('Batch scan', 'batch');
 ?>
 <div class="page-head">
@@ -164,7 +171,7 @@ layout_header('Batch scan', 'batch');
             <select id="batch-location">
                 <option value="">— scan a location label or choose —</option>
                 <?php foreach (locations_all() as $lid => $l): ?>
-                    <option value="<?= (int)$lid ?>"<?= $lid === $loc ? ' selected' : '' ?>><?= h(location_path_text((int)$lid)) ?></option>
+                    <option value="<?= (int)$lid ?>"<?= $lid === $loc ? ' selected' : '' ?><?= location_takes_items((int)$lid) ? '' : ' disabled' ?>><?= h(location_path_text((int)$lid)) ?><?= location_takes_items((int)$lid) ? '' : ' (' . h(t('content in description')) . ')' ?></option>
                 <?php endforeach; ?>
             </select>
         </label>

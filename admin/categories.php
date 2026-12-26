@@ -47,6 +47,15 @@ if (is_post()) {
         redirect($back);
     }
 
+    // Preset for books (lib/ean.php book_category_ensure()): the category "Book" with its custom fields
+    if ($action === 'book_preset') {
+        require_once __DIR__ . '/../lib/ean.php';
+        [$catId, $added] = book_category_ensure();
+        flash($added ? t('Category “Book” is ready with the fields {list}. Scan a book’s barcode to add it.', ['list' => implode(', ', $added)])
+            : t('Category “Book” already has all the book fields.'));
+        redirect(url('admin/fields', [], ['category' => $catId]));
+    }
+
     if ($action === 'delete') {
         $name = q('SELECT name FROM item_categories WHERE id = ?', [$id])->fetchColumn();
         if ($name !== false) {
@@ -97,7 +106,17 @@ $categories = q('SELECT t.*,
 
 layout_header('Item categories', 'admin-categories');
 ?>
-<div class="page-head"><h1>Item categories</h1></div>
+<div class="page-head">
+    <h1>Item categories</h1>
+    <?php if (!array_filter($categories, fn($c) => mb_strtolower($c['name']) === 'book')): ?>
+        <div class="actions">
+            <form method="post" class="inline" title="<?= h(t('Creates the category “Book” with the fields ISBN, Author, Publisher, Year, Pages, Language, Series, Volume, Format, Read status, Rating and Summary')) ?>">
+                <?= csrf_field() ?><input type="hidden" name="action" value="book_preset">
+                <button class="btn" type="submit">📚 + Book category</button>
+            </form>
+        </div>
+    <?php endif; ?>
+</div>
 
 <div class="grid-side">
     <div class="card table-wrap">
