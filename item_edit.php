@@ -600,8 +600,41 @@ layout_header($id ? 'Edit' : 'New item', 'items', $id ? [$item['name']] : []);
         . ($tagSuggest !== '' ? '<div class="tag-suggest" id="tag-suggest">' . $tagSuggest . '</div>' : '');
     $blocks['comment'] = '<label>Comment' . $star('comment') . ' <textarea name="comment" rows="3"' . $req('comment') . '>' . h($item['comment']) . '</textarea></label>';
 
+    // The custom fields: placed in the order of Admin → Item fields (by default after the comment)
+    ob_start();
+    ?>
+    <?php // category fields are switched by the script below; fields for all categories only of this item's collection
+    $formFields = array_filter($allFields, fn($f) => $f['item_category_id'] !== null || custom_field_applies($f, null, item_collection_id($item)));
+    if ($formFields): ?>
+        <fieldset>
+            <legend>Custom fields</legend>
+            <p class="muted" id="no-fields" hidden>No custom fields for this category.</p>
+            <div class="form-grid">
+                <?php foreach ($formFields as $f): ?>
+                    <div class="cf" data-for-category="<?= $f['item_category_id'] === null ? '' : (int)$f['item_category_id'] ?>">
+                        <label for="cf_<?= (int)$f['id'] ?>"><?= h($f['name']) ?><?= $f['required'] && $f['field_type'] !== 'checkbox' ? ' *' : '' ?>
+                            <?php if ($f['item_category_id'] !== null): ?><span class="tag tag-sm"><?= h($f['category_name']) ?></span><?php endif; ?>
+                        </label>
+                        <?= field_input($f, isset($values[$f['id']]) ? (string)$values[$f['id']] : null) ?>
+                        <?php if (ean_field_name_matches((string)$f['name'])): // ISBN / EAN field: fill in the item from the public databases ?>
+                            <div class="isbn-lookup"><button type="button" class="btn btn-sm" data-lookup="cf_<?= (int)$f['id'] ?>">🔎 Look up</button>
+                                <span class="muted small" aria-live="polite"></span></div>
+                        <?php endif; ?>
+                        <?php if (($f['comment'] ?? '') !== ''): ?><div class="muted small field-comment"><?= nl2br(h($f['comment'])) ?></div><?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+    <?php endif; ?>
+    <?php
+    $customBlock = ob_get_clean();
+
     // One row per line (Admin → Item fields); a titled line is a framed group
     foreach (item_field_lines($kind) as $line) {
+        if (!empty($line['custom'])) {
+            echo $customBlock;
+            continue;
+        }
         $cells = array_values(array_filter(array_map(fn($k) => $blocks[$k] ?? null, $line['keys'])));
         if (!$cells) {
             continue; // e.g. a line with only the collection (item page only)
@@ -646,30 +679,6 @@ layout_header($id ? 'Edit' : 'New item', 'items', $id ? [$item['name']] : []);
         </label>
         <div class="image-edit-grid" id="image-preview"></div>
     </fieldset>
-    <?php endif; ?>
-
-    <?php // category fields are switched by the script below; fields for all categories only of this item's collection
-    $formFields = array_filter($allFields, fn($f) => $f['item_category_id'] !== null || custom_field_applies($f, null, item_collection_id($item)));
-    if ($formFields): ?>
-        <fieldset>
-            <legend>Custom fields</legend>
-            <p class="muted" id="no-fields" hidden>No custom fields for this category.</p>
-            <div class="form-grid">
-                <?php foreach ($formFields as $f): ?>
-                    <div class="cf" data-for-category="<?= $f['item_category_id'] === null ? '' : (int)$f['item_category_id'] ?>">
-                        <label for="cf_<?= (int)$f['id'] ?>"><?= h($f['name']) ?><?= $f['required'] && $f['field_type'] !== 'checkbox' ? ' *' : '' ?>
-                            <?php if ($f['item_category_id'] !== null): ?><span class="tag tag-sm"><?= h($f['category_name']) ?></span><?php endif; ?>
-                        </label>
-                        <?= field_input($f, isset($values[$f['id']]) ? (string)$values[$f['id']] : null) ?>
-                        <?php if (ean_field_name_matches((string)$f['name'])): // ISBN / EAN field: fill in the item from the public databases ?>
-                            <div class="isbn-lookup"><button type="button" class="btn btn-sm" data-lookup="cf_<?= (int)$f['id'] ?>">🔎 Look up</button>
-                                <span class="muted small" aria-live="polite"></span></div>
-                        <?php endif; ?>
-                        <?php if (($f['comment'] ?? '') !== ''): ?><div class="muted small field-comment"><?= nl2br(h($f['comment'])) ?></div><?php endif; ?>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        </fieldset>
     <?php endif; ?>
 
     <div class="form-actions">

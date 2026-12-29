@@ -949,7 +949,7 @@ return [
 
     // ---- Locations (admin)
     'New location' => ['Neuer Ort', 'Nouvel emplacement'],
-    'No locations yet. Create your first building or room with the form' => ['Noch keine Orte. Legen Sie Ihr erstes Gebäude oder Ihren ersten Raum mit dem Formular an', 'Pas encore d\'emplacements. Créez votre premier bâtiment ou pièce avec le formulaire'],
+    'No locations yet. Create your first building or room with “+ New location”' => ['Noch keine Orte. Legen Sie Ihr erstes Gebäude oder Ihren ersten Raum mit „+ Neuer Ort“ an', 'Pas encore d\'emplacements. Créez votre premier bâtiment ou pièce avec « + Nouvel emplacement »'],
     'Location does not exist' => ['Der Ort existiert nicht', 'L\'emplacement n\'existe pas'],
     'Parent location does not exist' => ['Der übergeordnete Ort existiert nicht', 'L\'emplacement parent n\'existe pas'],
     'Invalid location type' => ['Ungültiger Ortstyp', 'Type d\'emplacement non valide'],
@@ -1187,6 +1187,10 @@ return [
     '(Edit → Date-alert recipients); sub-locations inherit them unless they have their own' => ['(Bearbeiten → Empfänger der Datumswarnungen); Unterorte erben sie, außer sie haben eigene', '(Modifier → Destinataires des alertes) ; les sous-emplacements en héritent sauf s\'ils ont les leurs'],
     '(set in' => ['(festgelegt unter', '(définies dans'],
     ') each have their own layout. Tick' => [') haben jeweils ein eigenes Layout. Kreuzen Sie', ') ont chacune leur disposition. Cochez'],
+    'move the row' => ['verschieben Sie die Zeile', 'déplacez la ligne'],
+    'to place them in the form' => [', um sie im Formular zu platzieren', 'pour les placer dans le formulaire'],
+    'The fields of' => ['Die Felder aus', 'Les champs de'],
+    'that apply to the item\'s category, as a block of their own in the item form (the item page shows them in their own card). Each field\'s default, mandatory setting and categories are set there' => [', die zur Kategorie des Artikels passen, als eigener Block im Artikelformular (die Artikelseite zeigt sie in einer eigenen Karte). Standardwert, Pflicht und Kategorien jedes Feldes werden dort eingestellt', 'qui s\'appliquent à la catégorie de l\'objet, en un bloc à part dans le formulaire (la page de l\'objet les montre dans sa propre carte). Valeur par défaut, caractère obligatoire et catégories de chaque champ se règlent là-bas'],
     ', which then fills it. Item-specific extra fields are managed under' => [' hat, der es dann füllt. Artikelspezifische Zusatzfelder werden verwaltet unter', ', qui le remplit alors. Les champs supplémentaires se gèrent dans'],
     '. The kind can be changed any time; stored values are kept' => ['. Die Art kann jederzeit geändert werden; gespeicherte Werte bleiben erhalten', '. Le genre peut être changé à tout moment ; les valeurs enregistrées sont conservées'],
     '(you)' => ['(Sie)', '(vous)'],
@@ -1837,9 +1841,9 @@ return [
     'Creates the category “Book” with the fields ISBN, Author, Publisher, Year, Pages, Language, Series, Volume, Format, Read status, Rating and Summary' => [
         'Legt die Kategorie „Book“ mit den Feldern ISBN, Author, Publisher, Year, Pages, Language, Series, Volume, Format, Read status, Rating und Summary an',
         'Crée la catégorie « Book » avec les champs ISBN, Author, Publisher, Year, Pages, Language, Series, Volume, Format, Read status, Rating et Summary'],
-    'Open Library and Google Books are asked only for books (ISBN barcodes starting with 978 or 979), first; they give the title, authors, publisher, year, pages and cover' => [
-        'Open Library und Google Books werden nur für Bücher gefragt (ISBN-Strichcodes, die mit 978 oder 979 beginnen), und zwar zuerst; sie liefern Titel, Autoren, Verlag, Jahr, Seiten und Umschlag',
-        'Open Library et Google Books ne sont interrogés que pour les livres (codes-barres ISBN commençant par 978 ou 979), en premier ; ils donnent le titre, les auteurs, l\'éditeur, l\'année, les pages et la couverture'],
+    'Open Library, Deutsche Nationalbibliothek, Bibliothèque nationale de France and Google Books are asked only for books (ISBN barcodes starting with 978 or 979), first; they give the title, authors, publisher, year, pages, series and cover (the BnF only for French-language ISBNs: it is slow)' => [
+        'Open Library, Deutsche Nationalbibliothek, Bibliothèque nationale de France und Google Books werden nur für Bücher gefragt (ISBN-Strichcodes, die mit 978 oder 979 beginnen), und zwar zuerst; sie liefern Titel, Autoren, Verlag, Jahr, Seiten, Reihe und Umschlag (die BnF nur für französischsprachige ISBN: sie ist langsam)',
+        'Open Library, Deutsche Nationalbibliothek, Bibliothèque nationale de France et Google Books ne sont interrogés que pour les livres (codes-barres ISBN commençant par 978 ou 979), en premier ; ils donnent le titre, les auteurs, l\'éditeur, l\'année, les pages, la série et la couverture (la BnF seulement pour les ISBN francophones : elle est lente)'],
 
     'Its location takes no items now (content in description): choose a new one' => [
         'Sein Ort nimmt jetzt keine Artikel auf (Inhalt in der Beschreibung): wählen Sie einen neuen',

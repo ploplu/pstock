@@ -247,8 +247,8 @@ layout_header('Admin', 'admin');
             <label class="check"><input type="checkbox" name="sources[]" value="<?= h($name) ?>"<?= in_array($name, $enabled, true) ? ' checked' : '' ?>>
                 <?= h($name) ?> <a class="muted small" href="<?= h($home) ?>" target="_blank" rel="noopener noreferrer"><?= h(parse_url($home, PHP_URL_HOST)) ?></a></label>
         <?php endforeach; ?>
-        <p class="muted small hint-under">Open Library and Google Books are asked only for books (ISBN barcodes starting with 978 or 979), first;
-            they give the title, authors, publisher, year, pages and cover.</p>
+        <p class="muted small hint-under">Open Library, Deutsche Nationalbibliothek, Bibliothèque nationale de France and Google Books are asked only for books (ISBN barcodes starting with 978 or 979), first;
+            they give the title, authors, publisher, year, pages, series and cover (the BnF only for French-language ISBNs: it is slow).</p>
         <p class="muted small hint-under">UPCitemdb allows about 100 free lookups a day. With all sites off, barcodes are not looked up; you can still create items with a barcode as ID.</p>
         <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button></div>
     </form>

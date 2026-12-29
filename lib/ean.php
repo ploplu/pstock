@@ -17,8 +17,10 @@ const EAN_SOURCES = [
 
 // Books: an ISBN-13 is an EAN-13 starting with 978 or 979. These are asked first for such codes (and only for them).
 const EAN_BOOK_SOURCES = [
-    'Open Library' => 'https://openlibrary.org',
-    'Google Books' => 'https://books.google.com',
+    'Open Library'                => 'https://openlibrary.org',
+    'Deutsche Nationalbibliothek' => 'https://www.dnb.de',
+    'Bibliothèque nationale de France' => 'https://www.bnf.fr',
+    'Google Books'                => 'https://books.google.com',
 ];
 
 /** All lookup sites, in the order they are asked: name => home page. */
@@ -201,6 +203,7 @@ const EAN_CUSTOM_FIELDS = [
     'pages'       => ['pages', 'seiten', 'seitenzahl', 'pagecount', 'nombredepages'],
     'language'    => ['language', 'sprache', 'langue'],
     'series'      => ['series', 'reihe', 'serie', 'série'],
+    'volume'      => ['volume', 'band', 'bandnummer', 'tome', 'numéro', 'numero', 'nr'], // after 'quantity' ("Volume" of a drink)
     'format'      => ['format', 'bookformat', 'einband', 'bindung', 'ausgabe', 'reliure'],
 ];
 
@@ -257,31 +260,217 @@ function ean_item_brand(array $product, array $fields): string
     return (string)($product['brand'] ?? '');
 }
 
-/** GET a JSON document; null on any error. */
-function ean_http_json(string $url): ?array
+/** GET a document: [body, HTTP status]; the body is null on a network error, an overload (429) or a server error. */
+function ean_http_get(string $url, string $accept = 'application/json', int $timeout = 6): array
 {
     $ua = 'PolStock/1.0 (self-hosted inventory; ' . parse_url(public_base_url(), PHP_URL_HOST) . ')';
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 4,
                                 CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_USERAGENT => $ua,
-                                CURLOPT_HTTPHEADER => ['Accept: application/json']]);
+                                CURLOPT_HTTPHEADER => ['Accept: ' . $accept]]);
         $body = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
     } else {
-        $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6, 'user_agent' => $ua, 'ignore_errors' => true]]));
+        $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => $timeout, 'user_agent' => $ua, 'ignore_errors' => true]]));
         $code = preg_match('~^HTTP/\S+ (\d+)~', $http_response_header[0] ?? '', $m) ? (int)$m[1] : 0;
     }
     if (!is_string($body) || $body === '' || ($code >= 500 || $code === 0 || $code === 429)) {
+        return [null, $code];
+    }
+    return [$body, $code];
+}
+
+/** GET a JSON document; null on any error. */
+function ean_http_json(string $url): ?array
+{
+    [$body, $code] = ean_http_get($url);
+    if ($body === null) {
         return null;
     }
     $data = json_decode($body, true);
     return is_array($data) ? $data + ['_http' => $code] : null;
 }
 
-// "not found" answers for ISBNs cached before this date were asked without the book sources: asked again
-const EAN_BOOKS_SINCE = '2026-12-26';
+/**
+ * The first record of an SRU answer in MARC XML (MARC 21 or UNIMARC; $ns = the namespace of the record), as two
+ * readers: [fields(tag) → [[code => value, …], …] for each occurrence of a data field, control(tag) → text], or null
+ * when there is no record, false when the library didn't answer.
+ */
+function ean_sru_record(string $url, string $ns, int $timeout = 6): array|false|null
+{
+    [$body] = ean_http_get($url, 'application/xml', $timeout);
+    if ($body === null) {
+        return false;
+    }
+    $prev = libxml_use_internal_errors(true);
+    $xml = simplexml_load_string($body, 'SimpleXMLElement', LIBXML_NONET);
+    libxml_use_internal_errors($prev);
+    if ($xml === false) {
+        return false;
+    }
+    $xml->registerXPathNamespace('m', $ns);
+    $rec = $xml->xpath('//m:record')[0] ?? null;
+    if ($rec === null) {
+        return null;
+    }
+    $rec->registerXPathNamespace('m', $ns);
+    $fields = function (string $tag) use ($rec, $ns): array {
+        $out = [];
+        foreach ($rec->xpath('m:datafield[@tag="' . $tag . '"]') as $df) {
+            $sub = [];
+            foreach ($df->children($ns) as $sf) {
+                $code = (string)$sf->attributes()->code; // a plain attribute of a namespaced element
+                $sub[$code] ??= trim(str_replace(["\u{98}", "\u{9C}"], '', (string)$sf)); // without the non-sorting marks
+            }
+            $out[] = $sub;
+        }
+        return $out;
+    };
+    $control = fn(string $tag): string => (string)($rec->xpath('m:controlfield[@tag="' . $tag . '"]')[0] ?? '');
+    return [$fields, $control];
+}
+
+/** A catalogue value without its trailing punctuation ("Der kleine Hobbit /" → "Der kleine Hobbit"). */
+function ean_marc_clean(string $v): string
+{
+    return trim(preg_replace('/\s*[\/:;,=]\s*$/u', '', $v));
+}
+
+/**
+ * A book from the Bibliothèque nationale de France (SRU interface, UNIMARC records; free, no key): the book array of
+ * ean_book_lookup() without photo, null when it doesn't know the ISBN, false when it didn't answer.
+ */
+function ean_bnf_book(string $isbn): array|false|null
+{
+    $rec = ean_sru_record('https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange&maximumRecords=1&query='
+        . rawurlencode('bib.isbn adj "' . $isbn . '"'), 'info:lc/xmlns/marcxchange-v2', 20); // it often takes 10 s and more
+    if (!is_array($rec)) {
+        return $rec;
+    }
+    [$fields, $control] = $rec;
+    $title = $fields('200')[0] ?? [];
+    $name = ean_marc_clean($title['a'] ?? '');
+    if ($name === '') {
+        return null;
+    }
+    if (($title['e'] ?? '') !== '') {
+        $name .= ': ' . ean_marc_clean($title['e']);
+    }
+    // authors: the main and the added personal names with the role 070 (author); "Saint-Exupéry" + "Antoine de"
+    $authors = [];
+    foreach ([...$fields('700'), ...array_filter($fields('701'), fn($p) => ($p['4'] ?? '070') === '070')] as $p) {
+        $n = trim(ean_marc_clean($p['b'] ?? '') . ' ' . ean_marc_clean($p['a'] ?? ''));
+        if ($n !== '') {
+            $authors[] = $n;
+        }
+    }
+    $pub = $fields('214')[0] ?? $fields('210')[0] ?? []; // 214: newer records
+    $coded = $fields('100')[0]['a'] ?? '';
+    $year = preg_match('/\b(1[4-9]\d\d|20\d\d)\b/', $pub['d'] ?? '', $m) ? $m[1]
+        : (preg_match('/^(1[4-9]\d\d|20\d\d)$/', substr($coded, 9, 4)) ? substr($coded, 9, 4) : '');
+    $pages = preg_match('/(\d+)\s*(?:p\.|pages|S\.)/iu', $fields('215')[0]['a'] ?? '', $m) ? $m[1] : '';
+    $langCode = $fields('101')[0]['a'] ?? '';
+    $series = $fields('225')[0] ?? [];
+    $binding = mb_strtolower($fields('010')[0]['b'] ?? ''); // "br." (broché), "rel." (relié)
+    $format = match (true) {
+        str_starts_with($binding, 'rel') || str_contains($binding, 'cart') => 'Hardcover',
+        str_starts_with($binding, 'br') || str_contains($binding, 'poche') => 'Paperback',
+        default => '',
+    };
+    $url = preg_replace('~^http://~i', 'https://', $control('003'));
+    return [
+        'name'        => $name,
+        'authors'     => array_values(array_unique($authors)),
+        'publisher'   => ean_marc_clean($pub['c'] ?? ''),
+        'year'        => $year,
+        'pages'       => $pages,
+        'language'    => $langCode !== '' ? (EAN_BOOK_LANGUAGES[strtolower($langCode)] ?? $langCode) : '',
+        'series'      => ean_marc_clean($series['a'] ?? ''),
+        'volume'      => preg_match('/\d+/', $series['v'] ?? '', $m) ? $m[0] : '',
+        'description' => trim($fields('330')[0]['a'] ?? ''),
+        'image'       => '',
+        'photo'       => '',
+        'source'      => 'Bibliothèque nationale de France',
+        'url'         => str_starts_with($url, 'https://catalogue.bnf.fr/') ? $url : 'https://catalogue.bnf.fr/rechercher.do?motRecherche=' . $isbn,
+        'format'      => $format,
+    ];
+}
+
+/**
+ * A book from the Deutsche Nationalbibliothek (SRU interface, MARC 21 records; free, no key): the book array of
+ * ean_book_lookup() without photo and description, null when it doesn't know the ISBN, false when it didn't answer.
+ */
+function ean_dnb_book(string $isbn): array|false|null
+{
+    $rec = ean_sru_record('https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&recordSchema=MARC21-xml&maximumRecords=1&query='
+        . rawurlencode('num=' . $isbn), 'http://www.loc.gov/MARC21/slim');
+    if (!is_array($rec)) {
+        return $rec;
+    }
+    [$fields, $controlField] = $rec;
+    $clean = 'ean_marc_clean';
+    $control = $controlField('008');
+    $id = $controlField('001');
+
+    $title = $fields('245')[0] ?? [];
+    $name = $clean($title['a'] ?? '');
+    if ($name === '') {
+        return null;
+    }
+    if (($title['b'] ?? '') !== '') {
+        $name .= ': ' . $clean($title['b']);
+    }
+    // authors: the main entry and the added entries with the role "aut" ("Tolkien, J. R. R." → "J. R. R. Tolkien")
+    $authors = [];
+    foreach ([...$fields('100'), ...array_filter($fields('700'), fn($p) => ($p['4'] ?? '') === 'aut')] as $p) {
+        $n = $clean($p['a'] ?? '');
+        if ($n !== '') {
+            $authors[] = preg_match('/^([^,]+),\s*(.+)$/u', $n, $m) ? $m[2] . ' ' . $m[1] : $n;
+        }
+    }
+    $pub = $fields('264')[0] ?? $fields('260')[0] ?? [];
+    $year = preg_match('/\b(1[4-9]\d\d|20\d\d)\b/', $pub['c'] ?? '', $m) ? $m[1]
+        : (preg_match('/^(1[4-9]\d\d|20\d\d)$/', substr($control, 7, 4)) ? substr($control, 7, 4) : '');
+    $pages = preg_match('/(\d+)\s*(?:S\.|Seiten|p\.|pages)/iu', $fields('300')[0]['a'] ?? '', $m) ? $m[1] : '';
+    $langCode = $fields('041')[0]['a'] ?? trim(substr($control, 35, 3));
+    $series = $fields('490')[0] ?? [];
+    // format from the trade data ("(Produktform)Paperback / softback")
+    $format = '';
+    foreach ($fields('653') as $p) {
+        $v = mb_strtolower($p['a'] ?? '');
+        if (str_starts_with($v, '(produktform)')) {
+            $format = match (true) {
+                str_contains($v, 'hardback') || str_contains($v, 'hardcover') => 'Hardcover',
+                str_contains($v, 'paperback') || str_contains($v, 'softback') => 'Paperback',
+                str_contains($v, 'audio') => 'Audiobook',
+                str_contains($v, 'digital') || str_contains($v, 'e-book') || str_contains($v, 'ebook') => 'E-book',
+                default => '',
+            };
+            break;
+        }
+    }
+    return [
+        'name'        => $name,
+        'authors'     => array_values(array_unique($authors)),
+        'publisher'   => $clean($pub['b'] ?? ''),
+        'year'        => $year,
+        'pages'       => $pages,
+        'language'    => $langCode !== '' && $langCode !== '|||' ? (EAN_BOOK_LANGUAGES[strtolower($langCode)] ?? $langCode) : '',
+        'series'      => $clean($series['a'] ?? ''),
+        'volume'      => preg_match('/\d+/', $series['v'] ?? '', $m) ? $m[0] : '',
+        'description' => '',
+        'image'       => '',
+        'photo'       => '',
+        'source'      => 'Deutsche Nationalbibliothek',
+        'url'         => 'https://d-nb.info/' . rawurlencode($id !== '' ? $id : $isbn),
+        'format'      => $format,
+    ];
+}
+
+// "not found" answers for ISBNs cached before this date were asked without (all) the book sources: asked again
+const EAN_BOOKS_SINCE = '2026-12-29';
 
 // Book languages as the sources give them (ISO 639-1 / -2 codes) => name
 const EAN_BOOK_LANGUAGES = ['de' => 'German', 'ger' => 'German', 'deu' => 'German', 'en' => 'English', 'eng' => 'English',
@@ -290,13 +479,14 @@ const EAN_BOOK_LANGUAGES = ['de' => 'German', 'ger' => 'German', 'deu' => 'Germa
     'pt' => 'Portuguese', 'por' => 'Portuguese', 'la' => 'Latin', 'lat' => 'Latin'];
 
 /**
- * A book by its ISBN-13 from Open Library, then Google Books (those switched on): the product array of ean_lookup()
+ * A book by its ISBN-13 from Open Library, then the Deutsche Nationalbibliothek and the Bibliothèque nationale de France, then Google Books (those switched on): the product array of ean_lookup()
  * with the book's data: name = title (: subtitle), brand = the authors, plus 'authors' (list), 'publisher', 'year',
- * 'pages', 'language', 'series'. The first source that knows the book is the source; data it lacks (often the summary
+ * 'pages', 'language', 'series', 'volume', 'format'. The first source that knows the book is the source; data it lacks (often the summary
  * and the language) is taken from the other one. $reachedAll is set to false when a source did not answer.
  */
 function ean_book_lookup(string $isbn, bool &$reachedAll): ?array
 {
+    @set_time_limit(90); // up to four libraries, the BnF alone can take 20 s (PHP on Windows counts the waiting)
     $enabled = ean_sources_enabled();
     $https = fn(string $url): string => preg_replace('~^http://~i', 'https://', trim($url));
     $year = fn($date): string => preg_match('/\b(1[4-9]\d\d|20\d\d)\b/', (string)$date, $m) ? $m[1] : '';
@@ -318,6 +508,7 @@ function ean_book_lookup(string $isbn, bool &$reachedAll): ?array
                 'pages'     => (string)($b['number_of_pages'] ?? ''),
                 'language'  => '',
                 'series'    => '',
+                'volume'    => '',
                 'description' => is_array($notes) ? (string)($notes['value'] ?? '') : (string)$notes,
                 'image'     => $https((string)($b['cover']['medium'] ?? $b['cover']['small'] ?? '')),
                 'photo'     => $https((string)($b['cover']['large'] ?? $b['cover']['medium'] ?? '')),
@@ -341,9 +532,40 @@ function ean_book_lookup(string $isbn, bool &$reachedAll): ?array
         }
     }
 
-    // Google Books: when Open Library doesn't know the book, or to fill in what it lacks
-    $missing = !$found || array_filter(['description', 'language', 'pages', 'publisher', 'year', 'photo'], fn($k) => $found[0][$k] === '') || !$found[0]['authors'];
-    if ($missing && in_array('Google Books', $enabled, true)) {
+    // What the sources so far leave empty (merged in the order of the sources)
+    $missing = function (array $keys) use (&$found): bool {
+        foreach ($keys as $k) {
+            if (!array_filter($found, fn($b) => $b[$k] !== '' && $b[$k] !== [])) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // Deutsche Nationalbibliothek: every book published in Germany (and many in German); series, volume, format, no covers
+    if ($missing(['name', 'authors', 'publisher', 'year', 'pages', 'language', 'series', 'volume', 'format']) && in_array('Deutsche Nationalbibliothek', $enabled, true)) {
+        $dnb = ean_dnb_book($isbn);
+        if ($dnb === false) {
+            $reachedAll = false;
+        } elseif ($dnb !== null) {
+            $found[] = $dnb;
+        }
+    }
+
+    // Bibliothèque nationale de France: every book published in France (and many in French); series, volume, summary.
+    // It is slow (10 s and more), so only for French-language ISBNs (978-2, 979-10) or books the others don't know
+    $french = str_starts_with($isbn, '9782') || str_starts_with($isbn, '97910');
+    if (($french || !$found) && $missing(['name', 'authors', 'publisher', 'year', 'pages', 'language', 'series', 'volume', 'format', 'description']) && in_array('Bibliothèque nationale de France', $enabled, true)) {
+        $bnf = ean_bnf_book($isbn);
+        if ($bnf === false) {
+            $reachedAll = false;
+        } elseif ($bnf !== null) {
+            $found[] = $bnf;
+        }
+    }
+
+    // Google Books: when the others don't know the book, or to fill in what they lack (often the summary)
+    if ($missing(['name', 'authors', 'description', 'language', 'pages', 'publisher', 'year', 'photo']) && in_array('Google Books', $enabled, true)) {
         $data = ean_http_json('https://www.googleapis.com/books/v1/volumes?q=isbn:' . $isbn);
         $v = $data['items'][0]['volumeInfo'] ?? null;
         if ($data === null) {
@@ -358,6 +580,7 @@ function ean_book_lookup(string $isbn, bool &$reachedAll): ?array
                 'pages'     => (string)($v['pageCount'] ?? ''),
                 'language'  => $lang((string)($v['language'] ?? '')),
                 'series'    => '',
+                'volume'    => '',
                 'description' => trim(html_entity_decode(strip_tags((string)($v['description'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
                 'image'     => $https(str_replace('&edge=curl', '', (string)($v['imageLinks']['smallThumbnail'] ?? ''))) ?: $thumb,
                 'photo'     => $thumb,
@@ -370,10 +593,12 @@ function ean_book_lookup(string $isbn, bool &$reachedAll): ?array
     if (!$found) {
         return null;
     }
-    $book = $found[0];
-    foreach ($found[1] ?? [] as $k => $v) {
-        if (!in_array($k, ['name', 'source', 'url'], true) && ($book[$k] === '' || $book[$k] === [])) {
-            $book[$k] = $v; // what the first source lacks
+    $book = array_shift($found);
+    foreach ($found as $other) {
+        foreach ($other as $k => $v) {
+            if (!in_array($k, ['name', 'source', 'url'], true) && (($book[$k] ?? '') === '' || $book[$k] === [])) {
+                $book[$k] = $v; // what the sources before lack
+            }
         }
     }
     $book['pages'] = $book['pages'] !== '0' ? $book['pages'] : '';
@@ -393,8 +618,8 @@ function ean_lookup(string $ean, bool $cachedOnly = false): ?array
         $age = time() - strtotime($row['fetched_at']);
         $cached = $row['data'] !== null ? json_decode($row['data'], true) : null;
         $stale = is_array($cached) && !array_key_exists('description', $cached); // cached before descriptions were kept
-        // books: asked again once when cached before the book sources were added (lib/ean.php EAN_BOOK_SOURCES)
-        $stale = $stale || (ean_is_isbn($ean) && (is_array($cached) ? !array_key_exists('authors', $cached) : $row['fetched_at'] < EAN_BOOKS_SINCE));
+        // books: asked again once when cached before the book sources (the last: the DNB, with 'volume') were added
+        $stale = $stale || (ean_is_isbn($ean) && (is_array($cached) ? !array_key_exists('volume', $cached) : $row['fetched_at'] < EAN_BOOKS_SINCE));
         if ($cachedOnly || (!$stale && $age < ($cached !== null ? 90 : 7) * 86400)) {
             return is_array($cached) ? $cached + ['description' => ''] : null;
         }

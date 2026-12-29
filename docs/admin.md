@@ -34,7 +34,8 @@ The **Admin** area is for administrators. Its pages are grouped in the bar under
   tasks, a loan, journal entries, a retirement — stays visible and can still be undone or finished.
 - **Types** — predefined item types suggested in the type field. Renaming one renames it on its items.
 - **Item fields** — order, lines and titles of the standard fields, which are mandatory or hidden, and default values
-  for new items; separately for *Items* and *Food* collections.
+  for new items; separately for *Items*, *Food* and *Books* collections. The row *Custom fields* places the block of custom
+  fields in the item form (by default after the comment).
 - **Custom fields** — extra fields: text, long text, number, date, yes/no, dropdown, URL, currency, IP address
   (IPv4/IPv6, optionally with /prefix; empty or "DHCP" is shown as DHCP; links open with http, or https when
   *Open the address with https://* is ticked), MAC address (any common notation, saved as `AA:BB:CC:DD:EE:FF`) or
@@ -51,7 +52,7 @@ have **multiple values** (“+ Add” in the item form). A field applies to
 - **Date alerts** — the current problems, who gets mailed, *Check now & send mails*, and how to schedule the daily check.
 
 ## Barcode lookup
-**Admin → Site → Barcode lookup** switches the public product databases on or off (Open Library and Google Books for books, Open Food Facts, Open Beauty Facts, Open Pet Food Facts, Open Products Facts, UPCitemdb). The book sites are asked only for ISBN barcodes (978… / 979…), first. See [Books](books).
+**Admin → Site → Barcode lookup** switches the public product databases on or off (Open Library, Deutsche Nationalbibliothek, Bibliothèque nationale de France and Google Books for books, Open Food Facts, Open Beauty Facts, Open Pet Food Facts, Open Products Facts, UPCitemdb). The book sites are asked only for ISBN barcodes (978… / 979…), first. See [Books](books).
 
 ## Import
 The **Import** group of the admin bar brings data in from files: **CSV import** (items and locations), **Photo import**

@@ -55,7 +55,8 @@ collection. Deleting a parent keeps its sub-items as independent items. In the i
 
 ## Photos
 Any number of photos per item (JPG, PNG, GIF, WebP, up to 10 MB each), each with an optional caption. On a phone the
-picker offers the camera; large photos are shrunk before upload. One photo is the **default photo**, used as thumbnail
+picker offers the camera; large photos are shrunk before upload. Each pick adds to the photos chosen before, so you
+can take several photos one after the other (✕ takes one out again) before saving. One photo is the **default photo**, used as thumbnail
 in lists and exports.
 
 ## Food items

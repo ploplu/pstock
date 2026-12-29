@@ -359,8 +359,11 @@ if ($planType && ($plan || is_admin())):
     <?php elseif (!$items): ?>
         <p class="muted">No items stored directly in this location.</p>
     <?php else: ?>
+        <?php // brand and type only while they are shown for the kind of at least one listed item (Admin → Item fields)
+        $kinds = array_unique(array_map('item_kind', $items));
+        $col = array_filter(['brand' => 0, 'type' => 0], fn($v, $k) => (bool)array_filter($kinds, fn($kind) => !item_field_hidden($k, $kind)), ARRAY_FILTER_USE_BOTH); ?>
         <table class="table">
-            <thead><tr><th>Name</th><th>Brand</th><th>Type</th><th>Category</th><?php if (!active_collection_id()): ?><th>Collection</th><?php endif; ?><th>Status</th></tr></thead>
+            <thead><tr><th>Name</th><?php if (isset($col['brand'])): ?><th>Brand</th><?php endif; ?><?php if (isset($col['type'])): ?><th>Type</th><?php endif; ?><th>Category</th><?php if (!active_collection_id()): ?><th>Collection</th><?php endif; ?><th>Status</th></tr></thead>
             <tbody>
             <?php foreach ($items as $it): ?>
                 <tr<?= $it['active'] ? '' : ' class="is-inactive"' ?>>
@@ -368,8 +371,8 @@ if ($planType && ($plan || is_admin())):
                         <?= nest_marker($it) ?>
                         <a class="thumb-link" href="<?= h(url('item', ['id' => (int)$it['id']])) ?>"><?= isset($thumbs[$it['id']]) ? image_tag($thumbs[$it['id']]) : '<span class="item-thumb item-thumb-empty"></span>' ?></a>
                         <div><a class="strong" href="<?= h(url('item', ['id' => (int)$it['id']])) ?>"><?= h($it['name']) ?></a><?= item_nested_family_hint($it, $family) ?></div></td>
-                    <td><?= h($it['brand']) ?></td>
-                    <td><?= h((string)$it['type']) ?></td>
+                    <?php if (isset($col['brand'])): ?><td><?= h($it['brand']) ?></td><?php endif; ?>
+                    <?php if (isset($col['type'])): ?><td><?= h((string)$it['type']) ?></td><?php endif; ?>
                     <td><?= $it['category_name'] ? '<span class="tag">' . h($it['category_name']) . '</span>' : '' ?></td>
                     <?php if (!active_collection_id()): ?><td><?= $it['collection_name'] ? '<span class="tag tag-col">' . h($it['collection_name']) . '</span>' : '' ?></td><?php endif; ?>
                     <td><?= $it['active'] ? 'Active' : '<span class="badge badge-inactive">Inactive</span>' ?></td>

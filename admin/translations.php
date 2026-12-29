@@ -24,7 +24,7 @@ function i18n_own_names(): array
     foreach ($groups as $label => $sql) {
         $names = [];
         foreach (q($sql)->fetchAll(PDO::FETCH_COLUMN) as $v) {
-            foreach ($label === 'Dropdown options' ? preg_split('/\R/', (string)$v) : [(string)$v] as $n) {
+            foreach ($label === 'Dropdown options' ? preg_split('/\R/u', (string)$v) : [(string)$v] as $n) {
                 if (trim($n) !== '') {
                     $names[trim($n)] = true;
                 }

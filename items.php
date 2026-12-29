@@ -52,6 +52,12 @@ $fieldCols = custom_field_columns(array_filter(custom_fields_all(), function ($f
     }
     return false;
 }));
+// standard fields hidden (Admin → Item fields) for the kinds of all collections in view lose their column; the choice
+// stays saved for when another collection is active
+$viewKinds = array_unique(array_map(fn($c) => collection_kind($c['collection_id'] !== null ? (int)$c['collection_id'] : null), $combos))
+    ?: [collection_kind(active_collection_id())];
+$stdCols = array_filter($stdCols, fn($k) => !in_array($k, ITEM_FIELDS_HIDEABLE, true)
+    || array_filter($viewKinds, fn($kind) => !item_field_hidden($k, $kind)), ARRAY_FILTER_USE_KEY);
 $colsKey = 'items_cols_u' . (int)current_user()['id'];
 if (is_post() && ($_POST['action'] ?? '') === 'columns') {
     $chosen = array_values(array_filter((array)($_POST['cols'] ?? []), 'is_string'));

@@ -5,7 +5,7 @@ require_admin();
 // Layout of the standard item fields, separately for each collection kind (items, food): order on the item page and
 // in the item form, the lines of the form, which fields are shown and which are mandatory.
 // A field can start a new form line (optionally with a title, also a heading on the item page); the following fields share it.
-// Custom fields and photos keep their own sections.
+// The custom fields are one block in this order (a line of their own); photos keep their own section.
 
 $kind = isset(COLLECTION_KINDS[$_GET['kind'] ?? '']) ? $_GET['kind'] : 'items';
 $kindLabel = COLLECTION_KINDS[$kind];
@@ -33,10 +33,10 @@ function lines_text(array $starts, array $order): string
 {
     $lines = [];
     foreach ($order as $i => $k) {
-        if ($i === 0 || array_key_exists($k, $starts)) {
-            $lines[] = (($starts[$k] ?? '') !== '' ? $starts[$k] . ': ' : '') . ITEM_FIELDS[$k];
+        if (item_field_starts_line($order, $i, $starts)) {
+            $lines[] = ($k !== ITEM_LAYOUT_CUSTOM && ($starts[$k] ?? '') !== '' ? $starts[$k] . ': ' : '') . item_layout_label($k);
         } else {
-            $lines[count($lines) - 1] .= ', ' . ITEM_FIELDS[$k];
+            $lines[count($lines) - 1] .= ', ' . item_layout_label($k);
         }
     }
     return implode(' | ', $lines);
@@ -50,24 +50,27 @@ if (is_post()) {
         $swap = $action === 'up' ? $pos - 1 : $pos + 1;
         if (isset($order[$swap])) {
             // line boundaries stay in place: the two fields also swap their "starts a line" setting
+            // (not with the custom fields: they are a line of their own, the boundaries move with them)
             $other = $order[$swap];
             $s = $starts;
-            unset($s[$key], $s[$other]);
-            if (array_key_exists($key, $starts)) {
-                $s[$other] = $starts[$key];
-            }
-            if (array_key_exists($other, $starts)) {
-                $s[$key] = $starts[$other];
+            if ($key !== ITEM_LAYOUT_CUSTOM && $other !== ITEM_LAYOUT_CUSTOM) {
+                unset($s[$key], $s[$other]);
+                if (array_key_exists($key, $starts)) {
+                    $s[$other] = $starts[$key];
+                }
+                if (array_key_exists($other, $starts)) {
+                    $s[$key] = $starts[$other];
+                }
             }
             [$order[$pos], $order[$swap]] = [$order[$swap], $order[$pos]];
             setting_set($key_('item_field_order'), json_encode($order));
             save_line_starts($s, $order, $key_('item_field_lines'));
-            audit('setting', 'setting', null, $auditName('Item field order'), [ITEM_FIELDS[$key] => ['', 'moved ' . $action]]);
+            audit('setting', 'setting', null, $auditName('Item field order'), [item_layout_label($key) => ['', 'moved ' . $action]]);
         }
         redirect($here('f-' . $key));
     }
     // A field starts a new line or joins the previous one (the first field always starts a line)
-    if ($action === 'line' && $pos !== false && $pos > 0) {
+    if ($action === 'line' && $pos !== false && $pos > 0 && $key !== ITEM_LAYOUT_CUSTOM && $order[$pos - 1] !== ITEM_LAYOUT_CUSTOM) {
         $s = $starts;
         if (!empty($_POST['on'])) {
             $s[$key] = $s[$key] ?? '';
@@ -79,7 +82,7 @@ if (is_post()) {
         redirect($here('f-' . $key));
     }
     // Title of the line a field starts ('' = no title)
-    if ($action === 'line_title' && $pos !== false && ($pos === 0 || array_key_exists($key, $starts))) {
+    if ($action === 'line_title' && $pos !== false && $key !== ITEM_LAYOUT_CUSTOM && item_field_starts_line($order, $pos, $starts)) {
         $s = $starts;
         $s[$key] = mb_substr(post_str('title'), 0, 60);
         audit_setting($auditName('Item field lines'), lines_text($starts, $order), lines_text($s, $order));
@@ -251,7 +254,7 @@ layout_header('Item fields', 'admin-item-fields');
             Collections of the kind <em>Items</em> and <em>Food</em> (set in <a href="<?= ROOT ?>admin/collections">Collections</a>) each have their own layout.
             Tick <strong>New line</strong> on a field to start a form line there; the fields below it share that line until the next new line.
             A line can get a title: the form shows it as a framed group (like “Purchase”), the item page as a heading in its table (one field per row).
-            Hiding a field keeps its stored values; a mandatory field (and the name and location) can be hidden once it has a <a href="#defaults">default value</a>, which then fills it. Item-specific extra fields are managed under <a href="<?= ROOT ?>admin/fields">Custom fields</a>.</p>
+            Hiding a field keeps its stored values; a mandatory field (and the name and location) can be hidden once it has a <a href="#defaults">default value</a>, which then fills it. Item-specific extra fields are managed under <a href="<?= ROOT ?>admin/fields">Custom fields</a>; move the row <em>Custom fields</em> to place them in the form.</p>
     </div>
     <form method="post" class="inline" data-confirm="Restore the default order, lines and shown fields for <?= h($kindLabel) ?> collections?">
         <?= csrf_field() ?>
@@ -266,15 +269,20 @@ layout_header('Item fields', 'admin-item-fields');
     <?php endforeach; ?>
 </nav>
 
-<div class="card table-wrap narrow-table">
+<div class="card table-wrap">
     <table class="table">
         <thead><tr><th>#</th><th>Field</th><th>Shown</th><th>Default for new items</th><th>Line</th><th>Mandatory</th><th></th></tr></thead>
         <tbody>
-        <?php foreach ($order as $i => $key): $startsLine = $i === 0 || array_key_exists($key, $starts); $hidden = item_field_hidden($key, $kind); ?>
+        <?php foreach ($order as $i => $key): $startsLine = item_field_starts_line($order, $i, $starts); $hidden = item_field_hidden($key, $kind);
+            $isCustom = $key === ITEM_LAYOUT_CUSTOM; $forced = $i === 0 || $isCustom || $order[$i - 1] === ITEM_LAYOUT_CUSTOM; ?>
             <tr id="f-<?= h($key) ?>" class="<?= $startsLine && $i > 0 ? 'line-start' : '' ?><?= $hidden ? ' is-inactive' : '' ?>">
                 <td class="muted"><?= $i + 1 ?></td>
-                <td><strong><?= h(ITEM_FIELDS[$key]) ?></strong>
+                <td><strong><?= h(item_layout_label($key)) ?></strong>
                     <?php if (isset($notes[$key])): ?><div class="muted small"><?= h($notes[$key]) ?></div><?php endif; ?></td>
+                <?php if ($isCustom): ?>
+                <td colspan="4" class="muted small">The fields of <a href="<?= ROOT ?>admin/fields">Custom fields</a> that apply to the item's category, as a block of their own in the item form
+                    (the item page shows them in their own card). Each field's default, mandatory setting and categories are set there.</td>
+                <?php else: ?>
                 <td>
                     <?php if (in_array($key, ITEM_FIELDS_HIDEABLE, true)): $canHide = item_field_can_hide($key, $kind); ?>
                         <form method="post" class="req-toggle">
@@ -296,7 +304,7 @@ layout_header('Item fields', 'admin-item-fields');
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="line">
                         <input type="hidden" name="key" value="<?= h($key) ?>">
-                        <label class="check"><input type="checkbox" name="on" value="1" onchange="this.form.submit()"<?= $startsLine ? ' checked' : '' ?><?= $i === 0 ? ' disabled' : '' ?>> New line</label>
+                        <label class="check"><input type="checkbox" name="on" value="1" onchange="this.form.submit()"<?= $startsLine ? ' checked' : '' ?><?= $forced ? ' disabled' : '' ?>> New line</label>
                         <noscript><button class="btn btn-sm">Save</button></noscript>
                     </form>
                     <?php if ($startsLine): ?>
@@ -326,6 +334,7 @@ layout_header('Item fields', 'admin-item-fields');
                         </form>
                     <?php endif; ?>
                 </td>
+                <?php endif; ?>
                 <td class="row-actions">
                     <?php foreach (['up' => '↑', 'down' => '↓'] as $dir => $arrow): ?>
                         <form method="post" class="inline">

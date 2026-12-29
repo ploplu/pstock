@@ -268,14 +268,18 @@ function tree_rows(array $children, array $direct, int $parent = 0, int $depth =
 
 layout_header('Manage locations', 'admin-locations');
 ?>
-<div class="page-head"><h1>Locations</h1></div>
+<?php // The list takes the page; the form (new, + Child, Edit, or a save with errors) shows alone, without the list
+$showForm = $form['id'] || isset($_GET['new']) || isset($_GET['parent']) || is_post(); ?>
+<div class="page-head">
+    <h1>Locations</h1>
+    <?php if (!$showForm): ?><div class="actions"><a class="btn btn-primary" href="<?= h(url('admin/locations', ['new' => 1])) ?>">+ New location</a></div><?php endif; ?>
+</div>
 
-<?php $editing = (bool)$form['id']; // while a location is being modified, the list is hidden and the form takes the page ?>
-<div class="<?= $editing ? 'edit-only' : 'grid-side' ?>">
-    <?php if (!$editing): ?>
+<div<?= $showForm ? ' class="edit-only"' : '' ?>>
+    <?php if (!$showForm): ?>
     <div class="card table-wrap">
         <?php if (!$all): ?>
-            <p class="muted">No locations yet. Create your first building or room with the form.</p>
+            <p class="muted">No locations yet. Create your first building or room with “+ New location”.</p>
         <?php else: ?>
             <table class="table">
                 <thead><tr><th>Name</th><th>Type</th><th>Items</th><th></th></tr></thead>
@@ -324,7 +328,7 @@ layout_header('Manage locations', 'admin-locations');
             </script>
         <?php endif; ?>
     </div>
-    <?php endif; ?>
+    <?php else: ?>
 
     <div>
         <div class="card">
@@ -384,7 +388,7 @@ layout_header('Manage locations', 'admin-locations');
                 </fieldset>
                 <div class="form-actions">
                     <button class="btn btn-primary" type="submit">Save</button>
-                    <?php if ($form['id'] || isset($_GET['parent'])): ?><a class="btn btn-ghost" href="<?= ROOT ?>admin/locations">Cancel</a><?php endif; ?>
+                    <a class="btn btn-ghost" href="<?= ROOT ?>admin/locations">Cancel</a>
                 </div>
             </form>
         </div>
@@ -426,6 +430,7 @@ layout_header('Manage locations', 'admin-locations');
             </div>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 </div>
 <script src="<?= ROOT ?>assets/images.js?v=<?= (int)@filemtime(APP_DIR . '/assets/images.js') ?>"></script>
 <?php layout_footer();

@@ -559,7 +559,6 @@ input[type=radio] { width: auto; }
 
 /* Grouped standard fields (titled lines, e.g. Purchase) */
 .form .field-group { border-left: 3px solid color-mix(in srgb, var(--primary) 55%, var(--border)); }
-.narrow-table { max-width: 860px; }
 
 /* Standard item fields laid out in lines (Admin → Item fields): the fields of a line share its width */
 .field-line { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); column-gap: 1rem; }

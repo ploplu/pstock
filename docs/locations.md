@@ -57,7 +57,7 @@ sub-locations.
 
 In **Admin → Locations**, drag a location onto another one to move it: on the upper or lower edge of a row it goes
 before or after that location, in the middle of the row inside it (as its last sub-location). Items stay in the
-moved location. On a phone, use ↑ ↓ and *Edit → Inside* instead. While you edit a location, the list is hidden.
+moved location. On a phone, use ↑ ↓ and *Edit → Inside* instead. *+ New location* (top right), *+ Child* and *Edit* open the form on its own page; *Save* or *Cancel* bring you back to the list.
 
 ### Content in description
 Tick **Content in description** for a place whose content you'd rather write down than enter item by item (e.g. *a box

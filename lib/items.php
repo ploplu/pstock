@@ -509,7 +509,7 @@ function item_filter_cond_row(int $i, array $c): string
             <?php foreach ($groups as $glabel => $gfields): ?>
                 <optgroup label="<?= h($glabel) ?>">
                     <?php foreach ($gfields as $key => $fd): ?>
-                        <option value="<?= h($key) ?>" data-kind="<?= h($fd['kind']) ?>"<?= $fd['options'] ? ' data-options="' . h(json_encode($fd['options'])) . '"' : '' ?><?= $c['f'] === $key ? ' selected' : '' ?>>
+                        <option value="<?= h($key) ?>" data-kind="<?= h($fd['kind']) ?>"<?= $fd['options'] ? ' data-options="' . h(json_encode($fd['options'], JSON_INVALID_UTF8_SUBSTITUTE)) . '"' : '' ?><?= $c['f'] === $key ? ' selected' : '' ?>>
                             <?= h($fd['label']) ?><?= $fd['group'] ? ' (' . h($fd['group']) . ')' : '' ?>
                         </option>
                     <?php endforeach; ?>

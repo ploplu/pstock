@@ -265,6 +265,22 @@ function item_layout_key(string $base, string $kind): string
     return $kind === 'items' ? $base : $base . '_' . $kind;
 }
 
+// The custom fields as one block in the field order (Admin → Item fields): it is a line of its own, the field after it
+// starts a new line. Not a standard field: no default, not hideable, not on the item page (own card there).
+const ITEM_LAYOUT_CUSTOM = 'custom';
+
+/** Label of a key of the field order: a standard field or the custom-fields block. */
+function item_layout_label(string $key): string
+{
+    return $key === ITEM_LAYOUT_CUSTOM ? 'Custom fields' : (ITEM_FIELDS[$key] ?? $key);
+}
+
+/** Does the field at this position of the order start a line (the first one, one after the custom fields, or set so)? */
+function item_field_starts_line(array $order, int $i, array $starts): bool
+{
+    return $i === 0 || $order[$i] === ITEM_LAYOUT_CUSTOM || ($order[$i - 1] ?? '') === ITEM_LAYOUT_CUSTOM || array_key_exists($order[$i], $starts);
+}
+
 /** Fields that start a line => title, as set in Admin → Item fields (or the default layout). */
 function item_field_line_starts(string $kind = 'items'): array
 {
@@ -279,13 +295,19 @@ function item_field_line_starts(string $kind = 'items'): array
 /**
  * Standard fields grouped into lines: [['title' => '', 'keys' => [...]], ...] in the chosen order.
  * Hidden fields are left out (unless $withHidden); a line keeps its title when its first field is hidden.
+ * The custom fields are a line of their own: ['title' => '', 'keys' => ['custom'], 'custom' => true].
  */
 function item_field_lines(string $kind = 'items', bool $withHidden = false): array
 {
     $starts = item_field_line_starts($kind);
+    $order = item_field_order($kind);
     $lines = [];
-    foreach (item_field_order($kind) as $i => $key) {
-        if ($i === 0 || array_key_exists($key, $starts)) {
+    foreach ($order as $i => $key) {
+        if ($key === ITEM_LAYOUT_CUSTOM) {
+            $lines[] = ['title' => '', 'keys' => [ITEM_LAYOUT_CUSTOM], 'custom' => true];
+            continue;
+        }
+        if (item_field_starts_line($order, $i, $starts)) {
             $lines[] = ['title' => $starts[$key] ?? '', 'keys' => []];
         }
         if ($withHidden || !item_field_hidden($key, $kind)) {
@@ -295,14 +317,17 @@ function item_field_lines(string $kind = 'items', bool $withHidden = false): arr
     return $lines;
 }
 
-/** Standard item fields in the order chosen in Admin → Item fields (a field missing there goes after the field it follows by default). */
+/**
+ * Standard item fields (and the custom-fields block, by default at the end) in the order chosen in Admin → Item fields
+ * (a field missing there goes after the field it follows by default).
+ */
 function item_field_order(string $kind = 'items'): array
 {
     static $cache = [];
     if (!isset($cache[$kind])) {
         $saved = json_decode((string)setting_get(item_layout_key('item_field_order', $kind), ''), true);
-        $order = array_values(array_intersect(is_array($saved) ? $saved : [], array_keys(ITEM_FIELDS)));
-        $all = array_keys(ITEM_FIELDS);
+        $all = [...array_keys(ITEM_FIELDS), ITEM_LAYOUT_CUSTOM];
+        $order = array_values(array_unique(array_intersect(is_array($saved) ? $saved : [], $all)));
         foreach ($all as $i => $key) {
             if (!in_array($key, $order, true)) {
                 $pos = $i > 0 ? array_search($all[$i - 1], $order, true) : -1;
@@ -1325,7 +1350,8 @@ function custom_field_applies_sql(string $f = 'f', string $i = 'i'): string
 
 function field_options(array $field): array
 {
-    $lines = preg_split('/\R/', (string)$field['options']);
+    // /u: without it \R also matches the byte 0x85, which is part of many UTF-8 characters (★ = E2 98 85)
+    $lines = preg_split('/\R/u', (string)$field['options']);
     return array_values(array_filter(array_map('trim', $lines), fn($s) => $s !== ''));
 }
 

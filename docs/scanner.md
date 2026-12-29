@@ -7,7 +7,7 @@ vibrates and PolStock opens the matching page.
 - **PolStock QR label** (`SL:LOC:<id>` / `SL:ITE:<item ID>` short code, or a link) → opens that location or item.
 - **Product barcode** (EAN-8, EAN-13, UPC-A, UPC-E, GTIN-14) → opens the item with that barcode in its **EAN** custom field
   (or, for items without an EAN field, as its ID); with several, you choose one. If there is none,
-  the product is looked up in public databases (books: Open Library and Google Books; others: Open Food Facts and its sister sites, then UPCitemdb) and
+  the product is looked up in public databases (books: Open Library, Deutsche Nationalbibliothek, Bibliothèque nationale de France and Google Books; others: Open Food Facts and its sister sites, then UPCitemdb) and
   **Create item** opens the item form filled with the product's name, brand and photo; the barcode goes into the **EAN** field and the item gets a
   generated ID like any other. Categories without an EAN field (Admin → Custom fields, a field named “EAN” or “ISBN”) keep the barcode as ID.
   A book's barcode is its ISBN: see [Books](books).
